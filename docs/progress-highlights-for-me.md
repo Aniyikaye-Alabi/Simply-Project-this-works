@@ -86,6 +86,8 @@ A short, dated log of everything done on SimplyProject, newest at the bottom. Ea
 
 **34. Show list UI built.** The window now has a live preview and a show list: Add button and file drop, rows with thumbnail, name, badge, eye and remove, and drag to reorder by mouse or keyboard. Rust decides everything shown. 23 UI tests pass, plus accessibility checks. Not yet seen in the real window.
 
+**35. Installer build fixed.** CI's installer step failed: the Rust Tauri crate moved to 2.13.0 when the dialog plugin was added, but the npm packages were 2.12.4, and Tauri refuses a mismatch. Updated `@tauri-apps/api` and `@tauri-apps/cli` to 2.13.0. UI checks pass locally. Pushed to the same PR.
+
 ## Open items
 
 - Theme switch inside the real app window needs a quick manual check (run `npm run tauri dev` from `app/ui`).
