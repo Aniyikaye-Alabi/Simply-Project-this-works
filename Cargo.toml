@@ -21,6 +21,7 @@ publish = false
 # Dependencies point inward: everything may depend on sp-core, sp-core depends on nothing internal.
 [workspace.dependencies]
 sp-core = { path = "crates/sp-core" }
+sp-media = { path = "crates/sp-media" }
 
 # AGENTS.md section 4.2: no panics on input, files, devices, network or IPC paths.
 # Tests are exempt via clippy.toml.

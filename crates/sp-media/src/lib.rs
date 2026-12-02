@@ -2,3 +2,7 @@
 //!
 //! Decoders are attack surface: every parser here must run on bounded resources and
 //! have a fuzz target (AGENTS.md section 7.2).
+
+mod image_check;
+
+pub use image_check::{sniff, validate_image, ImageInfo, ImageKind, MAX_IMAGE_BYTES};

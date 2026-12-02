@@ -4,11 +4,13 @@
 //! (AGENTS.md section 4.1). The resolver lives here and is the source of truth
 //! for what the audience sees.
 
+mod badges;
 mod cue_stack;
 mod error;
 mod item;
 mod resolver;
 
+pub use badges::{badges, Badge};
 pub use cue_stack::CueStack;
 pub use error::UserError;
 pub use item::{Item, ItemId, ItemState};
