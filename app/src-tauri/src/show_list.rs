@@ -41,6 +41,9 @@ pub struct RowView {
     pub state: &'static str,
     /// `none`, `onScreen`, `nextInLine` or `notAvailable`.
     pub badge: &'static str,
+    /// Where the file is, so the control window can draw a thumbnail and the preview.
+    /// For display only. It is never logged.
+    pub path: String,
 }
 
 /// The whole list, as the UI sees it.
@@ -235,6 +238,11 @@ impl ShowList {
                 visible: item.visible,
                 state: state_name(item.state),
                 badge: badge_name(badge),
+                path: self
+                    .paths
+                    .get(&item.id)
+                    .map(|p| p.to_string_lossy().into_owned())
+                    .unwrap_or_default(),
             })
             .collect();
         let on_screen = match resolve::<()>(&self.stack, Controls::default(), None) {

@@ -1,0 +1,42 @@
+/** Shapes sent by the Rust side (app/src-tauri/src/show_list.rs). */
+
+export type RowState = "ready" | "loading" | "missing" | "unavailable" | "reconnecting";
+export type RowBadge = "none" | "onScreen" | "nextInLine" | "notAvailable";
+
+export interface RowView {
+  id: number;
+  name: string;
+  visible: boolean;
+  state: RowState;
+  badge: RowBadge;
+  /** For drawing a thumbnail only. Never log it. */
+  path: string;
+}
+
+export interface ShowListView {
+  rows: RowView[];
+  /** Id of the row the audience sees, or null for the standby screen. */
+  onScreen: number | null;
+}
+
+/** A plain-language error: what happened and what to do next. */
+export interface ErrorView {
+  code: string;
+  message: string;
+  suggestedFix: string;
+}
+
+export interface AddResult {
+  view: ShowListView;
+  errors: ErrorView[];
+}
+
+/** The calls the UI makes. Rust owns the list and the resolver; the UI only draws. */
+export interface ShowListApi {
+  get(): Promise<ShowListView>;
+  add(paths: string[]): Promise<AddResult>;
+  addWithPicker(): Promise<AddResult>;
+  setVisible(id: number, visible: boolean): Promise<ShowListView>;
+  move(from: number, to: number): Promise<ShowListView>;
+  remove(id: number): Promise<ShowListView>;
+}

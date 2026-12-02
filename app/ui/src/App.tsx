@@ -1,4 +1,7 @@
 import { useEffect } from "react";
+import { ErrorBanner } from "./components/ErrorBanner";
+import { PreviewPane } from "./components/PreviewPane";
+import { ShowList } from "./components/ShowList";
 import { t } from "./i18n";
 import { applyTheme, useTheme, type ThemeChoice } from "./theme/themeStore";
 
@@ -21,7 +24,7 @@ export default function App() {
   }, [choice]);
 
   return (
-    <main className="min-h-screen bg-bg p-4 text-text">
+    <main className="flex min-h-screen flex-col gap-4 bg-bg p-4 text-text">
       <header className="flex items-center justify-between rounded-xl bg-surface p-4 shadow-[var(--shadow)]">
         <h1 className="text-xl font-semibold">{t("app.name")}</h1>
         <label className="flex items-center gap-2">
@@ -39,7 +42,11 @@ export default function App() {
           </select>
         </label>
       </header>
-      <p className="mt-6 text-center text-text-muted">{t("shell.empty")}</p>
+      <ErrorBanner />
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <PreviewPane />
+        <ShowList />
+      </div>
     </main>
   );
 }

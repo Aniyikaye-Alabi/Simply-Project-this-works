@@ -13,6 +13,9 @@ use sp_core::UserError;
 /// Largest image file accepted (100 MB). Bigger files are refused, not loaded.
 pub const MAX_IMAGE_BYTES: u64 = 100 * 1024 * 1024;
 
+/// File extensions accepted as pictures (lower case). The file picker uses the same list.
+pub const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "webp", "gif", "bmp"];
+
 /// How many leading bytes are read to recognise the format.
 const HEADER_BYTES: usize = 16;
 
