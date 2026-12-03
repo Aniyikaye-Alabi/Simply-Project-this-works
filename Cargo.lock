@@ -3007,6 +3007,7 @@ name = "sp-display"
 version = "0.0.0"
 dependencies = [
  "sp-core",
+ "windows",
 ]
 
 [[package]]

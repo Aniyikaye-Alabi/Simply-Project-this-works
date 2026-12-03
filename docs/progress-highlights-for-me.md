@@ -90,6 +90,8 @@ A short, dated log of everything done on SimplyProject, newest at the bottom. Ea
 
 **36. Yanked dependency fixed.** CI's dependency check failed because `pin-project-lite` 0.2.17 had been withdrawn from crates.io, and our policy rejects withdrawn versions. Updated it to 0.2.19. My local check had only shown it as a warning. The installer build now passes with the Tauri fix. Pushed to PR #6.
 
+**37. Windows display code started.** `sp-display` can now ask Windows for the real screens: each gets a stable device-path id, position, size, scaling and a main-screen flag, and the control window's screen can be found. The few `unsafe` calls sit in one file. On your PC it listed 2 screens.
+
 ## Open items
 
 - Theme switch inside the real app window needs a quick manual check (run `npm run tauri dev` from `app/ui`).

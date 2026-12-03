@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M1: Windows display provider (OUT-1, OUT-2, OUT-5, OUT-6): `WindowsDisplayProvider` lists real screens by device path with position, size, scaling and main-screen flag, and finds which screen the control window is on. First `unsafe` code, confined to one file with `SAFETY:` notes. Includes a `list_displays` example. Output window and Extend mode follow.
 - M1: show list UI (SL-1, SL-3 to SL-7): Add button and file drop, rows with thumbnail, badge, eye and remove, keyboard-friendly drag to reorder (commits on drop), live preview, plain-language error banner. Thumbnails use the asset protocol scoped to added files (ADR 0002).
 - M1: show list backend (SL-1, SL-3 to SL-6): row badges in `sp-core`, image file checks in `sp-media` (extension, header, size, reserved names), and show-list commands in the app (add, eye, reorder, remove, refresh). UI follows in the next PR.
 - M1: `sp-display` logic and fake (OUT-1, OUT-2, OUT-3, OUT-4, OUT-5, OUT-6): `DisplayProvider` trait, `FakeDisplayProvider`, preselect, identify numbers, hot-plug diff, pause/resume by display id, and the go-live check. No Windows implementation or output window yet.
