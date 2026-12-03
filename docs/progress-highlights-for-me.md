@@ -88,6 +88,8 @@ A short, dated log of everything done on SimplyProject, newest at the bottom. Ea
 
 **35. Installer build fixed.** CI's installer step failed: the Rust Tauri crate moved to 2.13.0 when the dialog plugin was added, but the npm packages were 2.12.4, and Tauri refuses a mismatch. Updated `@tauri-apps/api` and `@tauri-apps/cli` to 2.13.0. UI checks pass locally. Pushed to the same PR.
 
+**36. Yanked dependency fixed.** CI's dependency check failed because `pin-project-lite` 0.2.17 had been withdrawn from crates.io, and our policy rejects withdrawn versions. Updated it to 0.2.19. My local check had only shown it as a warning. The installer build now passes with the Tauri fix. Pushed to PR #6.
+
 ## Open items
 
 - Theme switch inside the real app window needs a quick manual check (run `npm run tauri dev` from `app/ui`).
