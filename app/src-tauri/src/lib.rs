@@ -9,7 +9,9 @@ use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use show_list::{AddResult, ErrorView, ShowList, ShowListView};
-use tauri::State;
+use sp_media::IMAGE_EXTENSIONS;
+use tauri::{AppHandle, Manager, State};
+use tauri_plugin_dialog::DialogExt;
 
 /// The show list shared by every command.
 #[derive(Default)]
@@ -27,6 +29,17 @@ impl AppState {
     }
 }
 
+/// Let the control window draw thumbnails and the preview for these files, and
+/// nothing else. The file scope starts empty (ADR 0002); only files the user added
+/// and that passed the checks are ever allowed.
+fn allow_previews(app: &AppHandle, view: &ShowListView) {
+    let scope = app.asset_protocol_scope();
+    for row in &view.rows {
+        // A file that cannot be allowed simply shows no thumbnail.
+        let _ = scope.allow_file(&row.path);
+    }
+}
+
 /// The current list. Also re-checks that each file is still there.
 #[tauri::command]
 async fn show_list_get(state: State<'_, AppState>) -> Result<ShowListView, ErrorView> {
@@ -35,14 +48,40 @@ async fn show_list_get(state: State<'_, AppState>) -> Result<ShowListView, Error
     Ok(list.view())
 }
 
-/// Add picture files. Paths come from the UI, so every one is checked in Rust.
+/// Add picture files that were dropped on the window. Paths come from the UI, so
+/// every one is checked in Rust.
 #[tauri::command]
 async fn show_list_add(
+    app: AppHandle,
     state: State<'_, AppState>,
     paths: Vec<String>,
 ) -> Result<AddResult, ErrorView> {
     let paths: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
-    Ok(state.list().add_images(&paths))
+    let result = state.list().add_images(&paths);
+    allow_previews(&app, &result.view);
+    Ok(result)
+}
+
+/// Open the system file picker and add what the user chooses (the Add button).
+/// The picker is opened from Rust so the window never gets general dialog access.
+#[tauri::command]
+async fn show_list_add_with_picker(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<AddResult, ErrorView> {
+    let picked = app
+        .dialog()
+        .file()
+        .add_filter("Pictures", IMAGE_EXTENSIONS)
+        .blocking_pick_files();
+    let paths: Vec<PathBuf> = picked
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|file| file.into_path().ok())
+        .collect();
+    let result = state.list().add_images(&paths);
+    allow_previews(&app, &result.view);
+    Ok(result)
 }
 
 /// Turn an item's eye on or off.
@@ -81,10 +120,12 @@ async fn show_list_remove(state: State<'_, AppState>, id: u64) -> Result<ShowLis
 /// because panics must never reach the user (AGENTS.md section 4.2).
 pub fn run() {
     let result = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .manage(AppState::default())
         .invoke_handler(tauri::generate_handler![
             show_list_get,
             show_list_add,
+            show_list_add_with_picker,
             show_list_set_visible,
             show_list_move,
             show_list_remove,

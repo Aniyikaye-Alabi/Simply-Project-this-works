@@ -82,9 +82,13 @@ A short, dated log of everything done on SimplyProject, newest at the bottom. Ea
 
 **32. Display logic built (M1).** `sp-display` now has the `DisplayProvider` trait, a scriptable fake, and the pure rules: preselect the projector, number screens for Identify, detect plug and unplug, pause and resume on the same screen by id, and block going live on the app's own screen. 26 tests pass. No Windows code yet.
 
-## 2026-11-30
+## 2026-12-02
 
-**33. Show list backend built.** Before the UI can show a list, Rust must own it, so the rules stay in one place. Added row badges (ON SCREEN, Next in line, warning) to `sp-core`, safe image checks to `sp-media`, and add, eye, reorder and remove commands to the app. 56 tests pass in total. The UI itself is the next PR.
+**34. Show list UI built.** The window now has a live preview and a show list: Add button and file drop, rows with thumbnail, name, badge, eye and remove, and drag to reorder by mouse or keyboard. Rust decides everything shown. 23 UI tests pass, plus accessibility checks. Not yet seen in the real window.
+
+**35. Installer build fixed.** CI's installer step failed: the Rust Tauri crate moved to 2.13.0 when the dialog plugin was added, but the npm packages were 2.12.4, and Tauri refuses a mismatch. Updated `@tauri-apps/api` and `@tauri-apps/cli` to 2.13.0. UI checks pass locally. Pushed to the same PR.
+
+**36. Yanked dependency fixed.** CI's dependency check failed because `pin-project-lite` 0.2.17 had been withdrawn from crates.io, and our policy rejects withdrawn versions. Updated it to 0.2.19. My local check had only shown it as a warning. The installer build now passes with the Tauri fix. Pushed to PR #6.
 
 ## Open items
 

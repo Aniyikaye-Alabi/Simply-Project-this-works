@@ -5,4 +5,6 @@
 
 mod image_check;
 
-pub use image_check::{sniff, validate_image, ImageInfo, ImageKind, MAX_IMAGE_BYTES};
+pub use image_check::{
+    sniff, validate_image, ImageInfo, ImageKind, IMAGE_EXTENSIONS, MAX_IMAGE_BYTES,
+};
