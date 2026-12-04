@@ -10,5 +10,12 @@ publish.workspace = true
 [dependencies]
 sp-core.workspace = true
 
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_UI_HiDpi",
+] }
+
 [lints]
 workspace = true

@@ -6,13 +6,18 @@
 //!
 //! Displays are identified by their device path, never by index (AGENTS.md section 10).
 
+mod convert;
 mod display;
 mod events;
 pub mod fake;
 mod provider;
 mod target;
+#[cfg(windows)]
+mod windows_provider;
 
 pub use display::{identify_numbers, Display, DisplayId};
 pub use events::{diff, DisplayEvent};
 pub use provider::DisplayProvider;
 pub use target::{check_live, preselect, LiveCheck, OutputTarget, Preselection, TargetChange};
+#[cfg(windows)]
+pub use windows_provider::WindowsDisplayProvider;
