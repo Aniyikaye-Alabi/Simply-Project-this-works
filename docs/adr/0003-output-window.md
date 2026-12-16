@@ -15,6 +15,9 @@ able to do as little as possible (AGENTS.md section 7.2).
   the control window is moved onto it, the output closes and resumes when safe.
 - Showing starts only when the user presses "Start showing".
 
+The "screen number" windows used by Identify match no capability, so they can call
+nothing. Identify is refused while showing.
+
 ## Consequences
 - Every new command must be added to `build.rs` and a capability file.
 - Unplug detection can lag by up to 500 ms, during which Windows may move the output

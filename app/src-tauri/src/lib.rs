@@ -167,6 +167,8 @@ pub fn run() {
             output::output_start,
             output::output_stop,
             output::output_frame,
+            output::output_choose,
+            output::output_identify,
         ])
         .run(tauri::generate_context!());
     if let Err(err) = result {

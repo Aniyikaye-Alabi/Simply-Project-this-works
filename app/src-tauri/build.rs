@@ -15,6 +15,8 @@ fn main() {
         "output_start",
         "output_stop",
         "output_frame",
+        "output_choose",
+        "output_identify",
     ]);
     if let Err(err) = tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
     {

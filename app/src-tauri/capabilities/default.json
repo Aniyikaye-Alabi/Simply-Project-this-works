@@ -13,6 +13,8 @@
     "allow-show-list-remove",
     "allow-output-status",
     "allow-output-start",
-    "allow-output-stop"
+    "allow-output-stop",
+    "allow-output-choose",
+    "allow-output-identify"
   ]
 }

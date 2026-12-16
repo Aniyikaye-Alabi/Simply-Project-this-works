@@ -7,8 +7,8 @@ use std::time::Duration;
 use serde::Serialize;
 use sp_core::UserError;
 use sp_display::{
-    hide_from_window_switcher, preselect, Display, DisplayProvider, Frame, OutputRenderer,
-    OutputSession, Preselection, SessionStatus, WindowsDisplayProvider,
+    hide_from_window_switcher, identify_numbers, selected_screen, Display, DisplayId,
+    DisplayProvider, Frame, OutputRenderer, OutputSession, SessionStatus, WindowsDisplayProvider,
 };
 use tauri::{
     AppHandle, Emitter, Manager, PhysicalPosition, State, WebviewUrl, WebviewWindowBuilder,
@@ -45,6 +45,23 @@ impl From<&Frame> for FrameView {
     }
 }
 
+/// How long each screen shows its number (OUT-2).
+const IDENTIFY_FOR: Duration = Duration::from_secs(3);
+
+/// One screen in the "Show on" list.
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScreenView {
+    id: String,
+    /// The number "Identify" flashes on it.
+    number: u32,
+    name: String,
+    width: u32,
+    height: u32,
+    /// True if the app itself is on this screen.
+    is_this_screen: bool,
+}
+
 /// What the status bar shows (CTL-4).
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -52,7 +69,9 @@ pub struct OutputStatusView {
     /// `off`, `live` or `paused`.
     state: &'static str,
     /// The screen in use, or the one that would be used. `None` means no projector.
-    screen_name: Option<String>,
+    selected_id: Option<String>,
+    /// Every connected screen, in number order.
+    screens: Vec<ScreenView>,
     /// Why it is paused.
     reason: Option<ErrorView>,
 }
@@ -61,11 +80,17 @@ pub struct OutputStatusView {
 #[derive(Default)]
 pub struct OutputState {
     session: Mutex<OutputSession>,
+    /// The screen the user picked, if any.
+    picked: Mutex<Option<DisplayId>>,
 }
 
 impl OutputState {
     fn session(&self) -> MutexGuard<'_, OutputSession> {
         self.session.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn picked(&self) -> MutexGuard<'_, Option<DisplayId>> {
+        self.picked.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
@@ -169,31 +194,150 @@ pub fn watch(app: AppHandle) {
 }
 
 fn status_view(app: &AppHandle) -> Result<OutputStatusView, ErrorView> {
-    let displays = provider(app).displays()?;
+    let provider = provider(app);
+    let displays = provider.displays()?;
+    let control = provider.control_window_display();
     let state = app.state::<OutputState>();
-    let session = state.session();
-    let (state_name, reason) = match session.status() {
+    let (status, showing_on) = {
+        let session = state.session();
+        (session.status(), session.chosen().cloned())
+    };
+    let (state_name, reason) = match status {
         SessionStatus::Off => ("off", None),
         SessionStatus::Live => ("live", None),
         SessionStatus::Paused(check) => ("paused", check.to_user_error().map(ErrorView::from)),
     };
-    let wanted = if session.status() == SessionStatus::Off {
-        match preselect(&displays) {
-            Preselection::Chosen(id) => Some(id),
-            Preselection::NoProjector => None,
-        }
+    let selected = if status == SessionStatus::Off {
+        selected_screen(state.picked().as_ref(), &displays)
     } else {
-        session.chosen().cloned()
+        showing_on
     };
-    let screen_name = wanted.and_then(|id| {
-        let found = displays.into_iter().find(|d| d.id == id)?;
-        Some(format!("{} ({}×{})", found.name, found.width, found.height))
-    });
+    let screens = identify_numbers(&displays)
+        .into_iter()
+        .filter_map(|(id, number)| {
+            let display = displays.iter().find(|d| d.id == id)?;
+            Some(ScreenView {
+                is_this_screen: control.as_ref() == Some(&id),
+                id: id.0,
+                number,
+                name: display.name.clone(),
+                width: display.width,
+                height: display.height,
+            })
+        })
+        .collect();
     Ok(OutputStatusView {
         state: state_name,
-        screen_name,
+        selected_id: selected.map(|id| id.0),
+        screens,
         reason,
     })
+}
+
+fn no_projector() -> UserError {
+    UserError::new(
+        "no_projector",
+        "No second screen was found.",
+        "Connect your projector or TV, and set Windows to Extend.",
+    )
+}
+
+/// Pick a screen under "Show on" (OUT-2). While showing, the picture moves there.
+#[tauri::command]
+pub async fn output_choose(
+    app: AppHandle,
+    state: State<'_, OutputState>,
+    id: String,
+) -> Result<OutputStatusView, ErrorView> {
+    {
+        let provider = provider(&app);
+        let displays = provider.displays()?;
+        let id = DisplayId(id);
+        // Only a screen Windows reports right now is accepted from the UI.
+        if !displays.iter().any(|d| d.id == id) {
+            return Err(UserError::new(
+                "display_disconnected",
+                "The screen you picked is not connected.",
+                "Plug it back in, or pick another screen.",
+            )
+            .into());
+        }
+        let frame = current_frame(&app);
+        let mut session = state.session();
+        if session.status() != SessionStatus::Off {
+            session.start(
+                &id,
+                provider.control_window_display().as_ref(),
+                &displays,
+                &frame,
+                &mut WindowRenderer(&app),
+            )?;
+        }
+        *state.picked() = Some(id);
+    }
+    status_view(&app)
+}
+
+/// Flash each screen's number on it (OUT-2). Not while showing, so the audience
+/// never sees it.
+#[tauri::command]
+pub async fn output_identify(
+    app: AppHandle,
+    state: State<'_, OutputState>,
+) -> Result<(), ErrorView> {
+    if state.session().status() != SessionStatus::Off {
+        return Err(UserError::new(
+            "identify_while_showing",
+            "Numbers would appear in front of your audience.",
+            "Press Stop showing first.",
+        )
+        .into());
+    }
+    let displays = provider(&app).displays()?;
+    let mut opened = Vec::new();
+    for (id, number) in identify_numbers(&displays) {
+        let Some(display) = displays.iter().find(|d| d.id == id) else {
+            continue;
+        };
+        let label = format!("identify-{number}");
+        if app.get_webview_window(&label).is_some() {
+            continue;
+        }
+        let window =
+            WebviewWindowBuilder::new(&app, &label, WebviewUrl::App("identify.html".into()))
+                .title("SimplyProject screen number")
+                .initialization_script(format!("window.__SCREEN_NUMBER__ = {number};"))
+                .inner_size(320.0, 320.0)
+                .visible(false)
+                .decorations(false)
+                .resizable(false)
+                .skip_taskbar(true)
+                .always_on_top(true)
+                .focused(false)
+                .focusable(false)
+                .build()
+                .map_err(|_| window_failed())?;
+        // Sit in the middle of that screen. The window size is in logical pixels.
+        let side = 320 * display.scale_percent / 100;
+        let x = display
+            .x
+            .saturating_add_unsigned(display.width.saturating_sub(side) / 2);
+        let y = display
+            .y
+            .saturating_add_unsigned(display.height.saturating_sub(side) / 2);
+        window
+            .set_position(PhysicalPosition::new(x, y))
+            .and_then(|()| window.show())
+            .map_err(|_| window_failed())?;
+        opened.push(window);
+    }
+    std::thread::spawn(move || {
+        std::thread::sleep(IDENTIFY_FOR);
+        for window in opened {
+            let _ = window.destroy();
+        }
+    });
+    Ok(())
 }
 
 /// Whether the output is off, live or paused, and on which screen.
@@ -211,13 +355,9 @@ pub async fn output_start(
     {
         let provider = provider(&app);
         let displays = provider.displays()?;
-        let Preselection::Chosen(id) = preselect(&displays) else {
-            return Err(UserError::new(
-                "no_projector",
-                "No second screen was found.",
-                "Connect your projector or TV, and set Windows to Extend.",
-            )
-            .into());
+        let picked = state.picked().clone();
+        let Some(id) = selected_screen(picked.as_ref(), &displays) else {
+            return Err(no_projector().into());
         };
         state.session().start(
             &id,
