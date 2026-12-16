@@ -102,6 +102,8 @@ A short, dated log of everything done on SimplyProject, newest at the bottom. Ea
 
 **42. Screen picker and Identify added.** "Show on" now lists every screen with a number and size, and you can pick one, even while showing. Identify flashes each number for 3 seconds. Screen thumbnails come later with screen capture. Needs your check.
 
+**43. Screen picker confirmed.** You checked it with your monitor connected: both screens were listed and Identify worked. The screen picker is done apart from thumbnails, which need screen capture.
+
 ## Open items
 
 - Theme switch inside the real app window needs a quick manual check (run `npm run tauri dev` from `app/ui`).
