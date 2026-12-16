@@ -94,6 +94,8 @@ A short, dated log of everything done on SimplyProject, newest at the bottom. Ea
 
 **38. Pictures blocked in the app window, fixed.** Running the app showed the page had its own, stricter security policy, which blocked thumbnails, the preview and the fast link to Rust. I made it match the app's policy and added a test. You confirmed pictures show.
 
+**39. Dependency advisories fixed.** CI failed because `serde` 1.0.229 was withdrawn, and new advisories hit `serde_json` 1.0.154. Updated `serde` to 1.0.230 and `serde_json` to a fixed version. Format, lint, tests, deny and audit pass locally.
+
 ## Open items
 
 - Theme switch inside the real app window needs a quick manual check (run `npm run tauri dev` from `app/ui`).
