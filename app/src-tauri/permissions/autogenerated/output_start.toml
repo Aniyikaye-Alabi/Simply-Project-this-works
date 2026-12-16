@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-output-start"
+description = "Enables the output_start command without any pre-configured scope."
+commands.allow = ["output_start"]
+
+[[permission]]
+identifier = "deny-output-start"
+description = "Denies the output_start command without any pre-configured scope."
+commands.deny = ["output_start"]

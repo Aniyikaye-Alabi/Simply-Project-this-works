@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-show-list-set-visible"
+description = "Enables the show_list_set_visible command without any pre-configured scope."
+commands.allow = ["show_list_set_visible"]
+
+[[permission]]
+identifier = "deny-show-list-set-visible"
+description = "Denies the show_list_set_visible command without any pre-configured scope."
+commands.deny = ["show_list_set_visible"]

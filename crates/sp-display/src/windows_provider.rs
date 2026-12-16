@@ -16,6 +16,9 @@ use windows::Win32::Graphics::Gdi::{
     HDC, HMONITOR, MONITORINFO, MONITORINFOEXW, MONITOR_DEFAULTTONULL,
 };
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
+};
 
 use crate::convert::{friendly_name, from_wide, scale_percent, size_from_edges};
 use crate::display::{Display, DisplayId};
@@ -166,6 +169,17 @@ impl DisplayProvider for WindowsDisplayProvider {
         }
         describe(monitor.0 as isize).map(|display| display.id)
     }
+}
+
+/// Keep a window out of Alt+Tab and off the taskbar (OUT-4). A stale handle does nothing.
+pub fn hide_from_window_switcher(hwnd: isize) {
+    let window = HWND(hwnd as *mut c_void);
+    // SAFETY: reading the style of an invalid handle returns 0 and changes nothing.
+    let style = unsafe { GetWindowLongPtrW(window, GWL_EXSTYLE) };
+    let tool = isize::try_from(WS_EX_TOOLWINDOW.0).unwrap_or(0);
+    let app = isize::try_from(WS_EX_APPWINDOW.0).unwrap_or(0);
+    // SAFETY: only changes style bits; an invalid handle makes the call fail harmlessly.
+    let _ = unsafe { SetWindowLongPtrW(window, GWL_EXSTYLE, (style | tool) & !app) };
 }
 
 #[cfg(test)]

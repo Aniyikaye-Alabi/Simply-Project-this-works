@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-show-list-move"
+description = "Enables the show_list_move command without any pre-configured scope."
+commands.allow = ["show_list_move"]
+
+[[permission]]
+identifier = "deny-show-list-move"
+description = "Denies the show_list_move command without any pre-configured scope."
+commands.deny = ["show_list_move"]

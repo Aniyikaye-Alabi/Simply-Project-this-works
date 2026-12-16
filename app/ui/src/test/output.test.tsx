@@ -1,0 +1,70 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { axe } from "jest-axe";
+import { describe, expect, it } from "vitest";
+import type { OutputApi, OutputStatus } from "../api/outputApi";
+import { OutputBar } from "../components/OutputBar";
+import en from "../i18n/en.json";
+import { createDrawer } from "../output/draw";
+import { useShowList } from "../state/showListStore";
+
+function fakeOutput(first: OutputStatus) {
+  let now = first;
+  const api: OutputApi = {
+    status: async () => now,
+    start: async () => (now = { ...now, state: "live" }),
+    stop: async () => (now = { ...now, state: "off" }),
+  };
+  return api;
+}
+
+const off: OutputStatus = { state: "off", screenName: "Projector (1920×1080)", reason: null };
+
+describe("show on bar (OUT-1, CTL-4)", () => {
+  it("out_1_one_click_starts_and_stops_showing", async () => {
+    render(<OutputBar api={fakeOutput(off)} />);
+    await userEvent.click(await screen.findByRole("button", { name: en["output.start"] }));
+    expect(await screen.findByText(/LIVE on Projector/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: en["output.stop"] }));
+    expect(await screen.findByRole("button", { name: en["output.start"] })).toBeEnabled();
+  });
+
+  it("a6_with_no_second_screen_start_is_disabled_and_explained", async () => {
+    render(<OutputBar api={fakeOutput({ ...off, screenName: null })} />);
+    expect(await screen.findByText(en["output.noProjector"])).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: en["output.start"] })).toBeDisabled();
+  });
+
+  it("out_5_paused_says_why_and_can_be_stopped", async () => {
+    const reason = { code: "display_disconnected", message: "Not connected.", suggestedFix: "Plug it back in." };
+    render(<OutputBar api={fakeOutput({ ...off, state: "paused", reason })} />);
+    expect(await screen.findByRole("status")).toHaveTextContent("Paused. Not connected. Plug it back in.");
+    expect(screen.getByRole("button", { name: en["output.stop"] })).toBeEnabled();
+  });
+
+  it("out_6_a_refused_start_is_reported_in_plain_words", async () => {
+    useShowList.setState({ errors: [] });
+    const refused = { code: "display_is_control_screen", message: "The audience would see this app.", suggestedFix: "Pick another screen." };
+    const api = { ...fakeOutput(off), start: () => Promise.reject(refused) };
+    render(<OutputBar api={api} />);
+    await userEvent.click(await screen.findByRole("button", { name: en["output.start"] }));
+    expect(useShowList.getState().errors).toEqual([refused]);
+  });
+
+  it("has_no_axe_violations", async () => {
+    const { container } = render(<OutputBar api={fakeOutput(off)} />);
+    await screen.findByRole("button", { name: en["output.start"] });
+    expect((await axe(container)).violations).toEqual([]);
+  });
+});
+
+describe("output page (OUT-4)", () => {
+  it("sl_7_standby_is_empty_black_and_replaces_a_picture", () => {
+    const root = document.createElement("div");
+    root.append(document.createElement("img"));
+    const draw = createDrawer(root, (p) => p);
+    draw({ kind: "image", path: "a.png" });
+    draw({ kind: "standby", path: null });
+    expect(root.childElementCount).toBe(0);
+  });
+});

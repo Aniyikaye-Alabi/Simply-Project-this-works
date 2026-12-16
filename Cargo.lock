@@ -2898,6 +2898,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sp-core",
+ "sp-display",
  "sp-media",
  "tauri",
  "tauri-build",

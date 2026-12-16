@@ -1,7 +1,18 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Least-privilege permissions for the control window. The output window gets its own, smaller capability when it is added in M1.",
+  "description": "Least-privilege permissions for the control window.",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": [
+    "core:default",
+    "allow-show-list-get",
+    "allow-show-list-add",
+    "allow-show-list-add-with-picker",
+    "allow-show-list-set-visible",
+    "allow-show-list-move",
+    "allow-show-list-remove",
+    "allow-output-status",
+    "allow-output-start",
+    "allow-output-stop"
+  ]
 }

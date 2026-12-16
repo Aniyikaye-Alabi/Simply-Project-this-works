@@ -1,5 +1,24 @@
-//! Build script: generates the Tauri context from `tauri.conf.json`.
+//! Build script: lets Tauri generate the window and permission metadata.
+//!
+//! Listing the commands here means a window can only call the ones its capability
+//! names, so the output window cannot edit anything (ADR 0003).
 
 fn main() {
-    tauri_build::build();
+    let commands = tauri_build::AppManifest::new().commands(&[
+        "show_list_get",
+        "show_list_add",
+        "show_list_add_with_picker",
+        "show_list_set_visible",
+        "show_list_move",
+        "show_list_remove",
+        "output_status",
+        "output_start",
+        "output_stop",
+        "output_frame",
+    ]);
+    if let Err(err) = tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
+    {
+        println!("cargo::error={err}");
+        std::process::exit(1);
+    }
 }

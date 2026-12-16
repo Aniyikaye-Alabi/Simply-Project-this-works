@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-show-list-add"
+description = "Enables the show_list_add command without any pre-configured scope."
+commands.allow = ["show_list_add"]
+
+[[permission]]
+identifier = "deny-show-list-add"
+description = "Denies the show_list_add command without any pre-configured scope."
+commands.deny = ["show_list_add"]

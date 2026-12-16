@@ -22,6 +22,7 @@ publish = false
 [workspace.dependencies]
 sp-core = { path = "crates/sp-core" }
 sp-media = { path = "crates/sp-media" }
+sp-display = { path = "crates/sp-display" }
 
 # AGENTS.md section 4.2: no panics on input, files, devices, network or IPC paths.
 # Tests are exempt via clippy.toml.
