@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { ErrorBanner } from "./components/ErrorBanner";
+import { OutputBar } from "./components/OutputBar";
 import { PreviewPane } from "./components/PreviewPane";
 import { ShowList } from "./components/ShowList";
 import { t } from "./i18n";
@@ -43,6 +44,7 @@ export default function App() {
         </label>
       </header>
       <ErrorBanner />
+      <OutputBar />
       <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <PreviewPane />
         <ShowList />

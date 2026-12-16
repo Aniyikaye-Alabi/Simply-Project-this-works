@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-output-status"
+description = "Enables the output_status command without any pre-configured scope."
+commands.allow = ["output_status"]
+
+[[permission]]
+identifier = "deny-output-status"
+description = "Denies the output_status command without any pre-configured scope."
+commands.deny = ["output_status"]

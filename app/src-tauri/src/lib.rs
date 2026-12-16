@@ -3,10 +3,13 @@
 //! This crate only wires windows and IPC to the `sp-*` crates. Logic belongs in those
 //! crates, not here (AGENTS.md section 4.1).
 
+mod output;
 mod show_list;
 
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use output::OutputState;
 
 use show_list::{AddResult, ErrorView, ShowList, ShowListView};
 use sp_media::IMAGE_EXTENSIONS;
@@ -59,6 +62,7 @@ async fn show_list_add(
     let paths: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
     let result = state.list().add_images(&paths);
     allow_previews(&app, &result.view);
+    output::refresh(&app);
     Ok(result)
 }
 
@@ -81,39 +85,58 @@ async fn show_list_add_with_picker(
         .collect();
     let result = state.list().add_images(&paths);
     allow_previews(&app, &result.view);
+    output::refresh(&app);
     Ok(result)
 }
 
 /// Turn an item's eye on or off.
 #[tauri::command]
 async fn show_list_set_visible(
+    app: AppHandle,
     state: State<'_, AppState>,
     id: u64,
     visible: bool,
 ) -> Result<ShowListView, ErrorView> {
-    let mut list = state.list();
-    list.set_visible(id, visible)?;
-    Ok(list.view())
+    let view = {
+        let mut list = state.list();
+        list.set_visible(id, visible)?;
+        list.view()
+    };
+    output::refresh(&app);
+    Ok(view)
 }
 
 /// Move a row. The UI calls this once, when a drag is dropped.
 #[tauri::command]
 async fn show_list_move(
+    app: AppHandle,
     state: State<'_, AppState>,
     from: usize,
     to: usize,
 ) -> Result<ShowListView, ErrorView> {
-    let mut list = state.list();
-    list.move_item(from, to)?;
-    Ok(list.view())
+    let view = {
+        let mut list = state.list();
+        list.move_item(from, to)?;
+        list.view()
+    };
+    output::refresh(&app);
+    Ok(view)
 }
 
 /// Remove an item.
 #[tauri::command]
-async fn show_list_remove(state: State<'_, AppState>, id: u64) -> Result<ShowListView, ErrorView> {
-    let mut list = state.list();
-    list.remove(id)?;
-    Ok(list.view())
+async fn show_list_remove(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: u64,
+) -> Result<ShowListView, ErrorView> {
+    let view = {
+        let mut list = state.list();
+        list.remove(id)?;
+        list.view()
+    };
+    output::refresh(&app);
+    Ok(view)
 }
 
 /// Starts the app. A start-up failure is reported and the process exits cleanly,
@@ -122,6 +145,17 @@ pub fn run() {
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState::default())
+        .manage(OutputState::default())
+        .setup(|app| {
+            output::watch(app.handle().clone());
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            // Closing the control window must never leave the output behind.
+            if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
+                window.app_handle().exit(0);
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             show_list_get,
             show_list_add,
@@ -129,6 +163,10 @@ pub fn run() {
             show_list_set_visible,
             show_list_move,
             show_list_remove,
+            output::output_status,
+            output::output_start,
+            output::output_stop,
+            output::output_frame,
         ])
         .run(tauri::generate_context!());
     if let Err(err) = result {

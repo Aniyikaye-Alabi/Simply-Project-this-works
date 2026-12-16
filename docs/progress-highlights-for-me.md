@@ -96,6 +96,10 @@ A short, dated log of everything done on SimplyProject, newest at the bottom. Ea
 
 **39. Dependency advisories fixed.** CI failed because `serde` 1.0.229 was withdrawn, and new advisories hit `serde_json` 1.0.154. Updated `serde` to 1.0.230 and `serde_json` to a fixed version. Format, lint, tests, deny and audit pass locally.
 
+**40. Output window built.** A "Start showing" button now puts your picture fullscreen on the second screen, with black standby when all eyes are off. It refuses your own screen, pauses on unplug and resumes on replug. The output window can only receive pictures. Needs your check on the real screen.
+
+**41. Output window confirmed on your monitor.** You ran the checks with the second screen connected and they all passed: showing, switching pictures, black standby and unplug handling. This is the first time pictures reached a real second screen.
+
 ## Open items
 
 - Theme switch inside the real app window needs a quick manual check (run `npm run tauri dev` from `app/ui`).

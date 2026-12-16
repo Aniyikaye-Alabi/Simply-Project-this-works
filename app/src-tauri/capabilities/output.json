@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "output",
+  "description": "The output window may only receive frames and ask for the current one (ADR 0003).",
+  "windows": ["output"],
+  "permissions": ["core:event:allow-listen", "allow-output-frame"]
+}

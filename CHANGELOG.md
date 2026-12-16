@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M1: output window (OUT-1, OUT-4, OUT-5, OUT-6, CTL-4): "Start showing" puts the item on screen, or standby, fullscreen on the second screen. Pauses on unplug and resumes on replug. The output window can only receive frames (ADR 0003).
 - Fix (SL-7): the page security policy now matches the app policy, so thumbnails and the preview are no longer blocked. A test keeps the two in step.
 - M1: Windows display provider (OUT-1, OUT-2, OUT-5, OUT-6): `WindowsDisplayProvider` lists real screens by device path with position, size, scaling and main-screen flag, and finds which screen the control window is on. First `unsafe` code, confined to one file with `SAFETY:` notes. Includes a `list_displays` example. Output window and Extend mode follow.
 - M1: show list UI (SL-1, SL-3 to SL-7): Add button and file drop, rows with thumbnail, badge, eye and remove, keyboard-friendly drag to reorder (commits on drop), live preview, plain-language error banner. Thumbnails use the asset protocol scoped to added files (ADR 0002).
