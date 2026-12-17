@@ -24,6 +24,21 @@ pub fn preselect(displays: &[Display]) -> Preselection {
     }
 }
 
+/// The screen "Show on" should point at: the user's own pick while it is connected,
+/// otherwise the preselection (OUT-1, OUT-2). `None` means there is no projector.
+#[must_use]
+pub fn selected_screen(picked: Option<&DisplayId>, displays: &[Display]) -> Option<DisplayId> {
+    if let Some(picked) = picked {
+        if displays.iter().any(|display| &display.id == picked) {
+            return Some(picked.clone());
+        }
+    }
+    match preselect(displays) {
+        Preselection::Chosen(id) => Some(id),
+        Preselection::NoProjector => None,
+    }
+}
+
 /// Whether it is safe to go live right now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LiveCheck {
@@ -162,6 +177,19 @@ mod tests {
 
     fn id(path: &str) -> DisplayId {
         DisplayId(path.to_owned())
+    }
+
+    #[test]
+    fn out_2_the_users_pick_wins_while_it_is_connected() {
+        let displays = [
+            display("LAPTOP", 0, true),
+            display("A", 1920, false),
+            display("B", 3840, false),
+        ];
+        assert_eq!(selected_screen(Some(&id("B")), &displays), Some(id("B")));
+        assert_eq!(selected_screen(Some(&id("GONE")), &displays), Some(id("A")));
+        assert_eq!(selected_screen(None, &displays), Some(id("A")));
+        assert_eq!(selected_screen(None, &[display("LAPTOP", 0, true)]), None);
     }
 
     // --- OUT-1, OUT-3: preselect --------------------------------------------------

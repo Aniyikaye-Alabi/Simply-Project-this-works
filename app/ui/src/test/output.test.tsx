@@ -14,11 +14,27 @@ function fakeOutput(first: OutputStatus) {
     status: async () => now,
     start: async () => (now = { ...now, state: "live" }),
     stop: async () => (now = { ...now, state: "off" }),
+    choose: async (selectedId) => (now = { ...now, selectedId }),
+    identify: async () => undefined,
   };
   return api;
 }
 
-const off: OutputStatus = { state: "off", screenName: "Projector (1920×1080)", reason: null };
+const screenAt = (id: string, number: number, name: string, isThisScreen = false) => ({
+  id,
+  number,
+  name,
+  width: 1920,
+  height: 1080,
+  isThisScreen,
+});
+
+const off: OutputStatus = {
+  state: "off",
+  selectedId: "P",
+  screens: [screenAt("L", 1, "Main screen", true), screenAt("P", 2, "Projector"), screenAt("T", 3, "TV")],
+  reason: null,
+};
 
 describe("show on bar (OUT-1, CTL-4)", () => {
   it("out_1_one_click_starts_and_stops_showing", async () => {
@@ -30,7 +46,7 @@ describe("show on bar (OUT-1, CTL-4)", () => {
   });
 
   it("a6_with_no_second_screen_start_is_disabled_and_explained", async () => {
-    render(<OutputBar api={fakeOutput({ ...off, screenName: null })} />);
+    render(<OutputBar api={fakeOutput({ ...off, selectedId: null, screens: [] })} />);
     expect(await screen.findByText(en["output.noProjector"])).toBeInTheDocument();
     expect(screen.getByRole("button", { name: en["output.start"] })).toBeDisabled();
   });
@@ -49,6 +65,20 @@ describe("show on bar (OUT-1, CTL-4)", () => {
     render(<OutputBar api={api} />);
     await userEvent.click(await screen.findByRole("button", { name: en["output.start"] }));
     expect(useShowList.getState().errors).toEqual([refused]);
+  });
+
+  it("out_2_lists_every_screen_and_switches_on_pick", async () => {
+    render(<OutputBar api={fakeOutput(off)} />);
+    const list = await screen.findByRole("combobox", { name: en["output.label"] });
+    expect(screen.getAllByRole("option")).toHaveLength(3);
+    expect(screen.getByRole("option", { name: /Main screen.*this screen/ })).toBeInTheDocument();
+    await userEvent.selectOptions(list, "T");
+    expect(list).toHaveValue("T");
+  });
+
+  it("out_2_identify_is_off_while_showing", async () => {
+    render(<OutputBar api={fakeOutput({ ...off, state: "live" })} />);
+    expect(await screen.findByRole("button", { name: en["output.identify"] })).toBeDisabled();
   });
 
   it("has_no_axe_violations", async () => {

@@ -20,6 +20,8 @@ pub use display::{identify_numbers, Display, DisplayId};
 pub use events::{diff, DisplayEvent};
 pub use provider::DisplayProvider;
 pub use session::{Frame, OutputRenderer, OutputSession, SessionStatus};
-pub use target::{check_live, preselect, LiveCheck, OutputTarget, Preselection, TargetChange};
+pub use target::{
+    check_live, preselect, selected_screen, LiveCheck, OutputTarget, Preselection, TargetChange,
+};
 #[cfg(windows)]
 pub use windows_provider::{hide_from_window_switcher, WindowsDisplayProvider};

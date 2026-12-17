@@ -31,10 +31,12 @@ export function OutputBar({ api = insideApp() ? tauriOutputApi : null }: { api?:
 
   if (!api || !status) return null;
 
+  const fail = (error: unknown) => useShowList.setState({ errors: [toErrorView(error)] });
   const run = (action: () => Promise<OutputStatus>) => {
-    action().then(setStatus, (error: unknown) => useShowList.setState({ errors: [toErrorView(error)] }));
+    action().then(setStatus, fail);
   };
-  const name = status.screenName;
+  const selected = status.screens.find((screen) => screen.id === status.selectedId);
+  const name = selected ? selected.name : null;
   const off = status.state === "off";
 
   return (
@@ -42,23 +44,54 @@ export function OutputBar({ api = insideApp() ? tauriOutputApi : null }: { api?:
       aria-label={t("output.label")}
       className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-surface p-4 shadow-[var(--shadow)]"
     >
-      <p role="status">
-        {off && name === null && t("output.noProjector")}
-        {off && name !== null && t("output.ready", { name })}
-        {status.state === "live" && (
-          <strong className="text-live">{t("output.live", { name: name ?? "" })}</strong>
-        )}
-        {status.state === "paused" && (
-          <strong className="text-warn">
-            {t("output.paused")} {status.reason?.message} {status.reason?.suggestedFix}
-          </strong>
-        )}
-      </p>
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="flex items-center gap-2">
+          <span className="text-text-muted">{t("output.label")}</span>
+          <select
+            className="min-h-10 rounded-[10px] border border-border bg-surface-2 px-3 text-base"
+            value={status.selectedId ?? ""}
+            onChange={(e) => run(() => api.choose(e.target.value))}
+          >
+            {status.selectedId === null && <option value="">{t("output.pick")}</option>}
+            {status.screens.map((screen) => (
+              <option key={screen.id} value={screen.id}>
+                {t(screen.isThisScreen ? "output.thisScreen" : "output.screen", {
+                  number: screen.number,
+                  name: screen.name,
+                  width: screen.width,
+                  height: screen.height,
+                })}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          className="min-h-10 rounded-[10px] border border-border bg-surface-2 px-4 text-base disabled:opacity-50"
+          disabled={!off}
+          onClick={() => {
+            api.identify().catch(fail);
+          }}
+        >
+          {t("output.identify")}
+        </button>
+        <p role="status">
+          {off && status.selectedId === null && t("output.noProjector")}
+          {status.state === "live" && (
+            <strong className="text-live">{t("output.live", { name: name ?? "" })}</strong>
+          )}
+          {status.state === "paused" && (
+            <strong className="text-warn">
+              {t("output.paused")} {status.reason?.message} {status.reason?.suggestedFix}
+            </strong>
+          )}
+        </p>
+      </div>
       {off ? (
         <button
           type="button"
           className="min-h-10 rounded-[10px] bg-primary px-4 text-base text-on-primary disabled:opacity-50"
-          disabled={name === null}
+          disabled={status.selectedId === null}
           onClick={() => run(api.start)}
         >
           {t("output.start")}

@@ -177,10 +177,22 @@
       "description": "Permission identifier",
       "oneOf": [
         {
+          "description": "Enables the output_choose command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-output-choose",
+          "markdownDescription": "Enables the output_choose command without any pre-configured scope."
+        },
+        {
           "description": "Enables the output_frame command without any pre-configured scope.",
           "type": "string",
           "const": "allow-output-frame",
           "markdownDescription": "Enables the output_frame command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the output_identify command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-output-identify",
+          "markdownDescription": "Enables the output_identify command without any pre-configured scope."
         },
         {
           "description": "Enables the output_start command without any pre-configured scope.",
@@ -237,10 +249,22 @@
           "markdownDescription": "Enables the show_list_set_visible command without any pre-configured scope."
         },
         {
+          "description": "Denies the output_choose command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-output-choose",
+          "markdownDescription": "Denies the output_choose command without any pre-configured scope."
+        },
+        {
           "description": "Denies the output_frame command without any pre-configured scope.",
           "type": "string",
           "const": "deny-output-frame",
           "markdownDescription": "Denies the output_frame command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the output_identify command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-output-identify",
+          "markdownDescription": "Denies the output_identify command without any pre-configured scope."
         },
         {
           "description": "Denies the output_start command without any pre-configured scope.",
