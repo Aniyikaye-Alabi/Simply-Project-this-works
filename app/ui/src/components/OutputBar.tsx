@@ -76,7 +76,6 @@ export function OutputBar({ api = insideApp() ? tauriOutputApi : null }: { api?:
           {t("output.identify")}
         </button>
         <p role="status">
-          {off && status.selectedId === null && t("output.noProjector")}
           {status.state === "live" && (
             <strong className="text-live">{t("output.live", { name: name ?? "" })}</strong>
           )}
@@ -104,6 +103,30 @@ export function OutputBar({ api = insideApp() ? tauriOutputApi : null }: { api?:
         >
           {t("output.stop")}
         </button>
+      )}
+      {off && status.screens.length < 2 && (
+        <div className="flex w-full flex-col items-start gap-2 rounded-[10px] border border-border bg-surface-2 p-4">
+          <h2 className="text-base font-semibold">{t("output.noProjector")}</h2>
+          <p className="text-text-muted">{t("output.extendHint")}</p>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              className="min-h-10 rounded-[10px] bg-primary px-4 text-base text-on-primary"
+              onClick={() => run(api.extendScreens)}
+            >
+              {t("output.extend")}
+            </button>
+            <button
+              type="button"
+              className="min-h-10 px-2 text-base underline"
+              onClick={() => {
+                api.openDisplaySettings().catch(fail);
+              }}
+            >
+              {t("output.settings")}
+            </button>
+          </div>
+        </div>
       )}
     </section>
   );

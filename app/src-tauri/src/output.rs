@@ -7,8 +7,9 @@ use std::time::Duration;
 use serde::Serialize;
 use sp_core::UserError;
 use sp_display::{
-    hide_from_window_switcher, identify_numbers, selected_screen, Display, DisplayId,
-    DisplayProvider, Frame, OutputRenderer, OutputSession, SessionStatus, WindowsDisplayProvider,
+    hide_from_window_switcher, identify_numbers, selected_screen, Display, DisplayArranger,
+    DisplayId, DisplayProvider, Frame, OutputRenderer, OutputSession, SessionStatus,
+    WindowsDisplayProvider,
 };
 use tauri::{
     AppHandle, Emitter, Manager, PhysicalPosition, State, WebviewUrl, WebviewWindowBuilder,
@@ -276,6 +277,19 @@ pub async fn output_choose(
         *state.picked() = Some(id);
     }
     status_view(&app)
+}
+
+/// The "Extend my screens" button (OUT-3).
+#[tauri::command]
+pub async fn output_extend_screens(app: AppHandle) -> Result<OutputStatusView, ErrorView> {
+    WindowsDisplayProvider::new().extend_screens()?;
+    status_view(&app)
+}
+
+/// The fallback link to Windows Display settings (OUT-3).
+#[tauri::command]
+pub async fn output_open_display_settings() -> Result<(), ErrorView> {
+    Ok(WindowsDisplayProvider::new().open_display_settings()?)
 }
 
 /// Flash each screen's number on it (OUT-2). Not while showing, so the audience

@@ -169,6 +169,8 @@ pub fn run() {
             output::output_frame,
             output::output_choose,
             output::output_identify,
+            output::output_extend_screens,
+            output::output_open_display_settings,
         ])
         .run(tauri::generate_context!());
     if let Err(err) = result {

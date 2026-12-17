@@ -104,6 +104,8 @@ A short, dated log of everything done on SimplyProject, newest at the bottom. Ea
 
 **43. Screen picker confirmed.** You checked it with your monitor connected: both screens were listed and Identify worked. The screen picker is done apart from thumbnails, which need screen capture.
 
+**44. "Extend my screens" added.** When only one screen is found, a card now says to connect a projector, with a button that switches Windows to Extend and a link to Display settings. Automated tests never change your real screens, so it needs your check.
+
 ## Open items
 
 - Theme switch inside the real app window needs a quick manual check (run `npm run tauri dev` from `app/ui`).
