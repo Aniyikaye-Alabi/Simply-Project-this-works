@@ -4,6 +4,7 @@ use sp_core::UserError;
 
 use crate::display::{Display, DisplayId};
 use crate::provider::DisplayProvider;
+use crate::session::{Frame, OutputRenderer};
 
 /// A [`DisplayProvider`] whose displays the test controls.
 #[derive(Debug, Clone, Default)]
@@ -82,5 +83,54 @@ mod tests {
             assert_eq!(err.code, "displays_unavailable");
             assert!(!err.message.is_empty() && !err.suggested_fix.is_empty());
         }
+    }
+}
+
+/// An [`OutputRenderer`] that draws nothing and remembers what it was told. For tests.
+#[derive(Debug, Clone, Default)]
+pub struct FakeOutputRenderer {
+    open_on: Option<DisplayId>,
+    shown: Vec<Frame>,
+}
+
+impl FakeOutputRenderer {
+    /// A closed output that has shown nothing.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// The screen the output is open on, or `None` when it is closed.
+    #[must_use]
+    pub fn open_on(&self) -> Option<&DisplayId> {
+        self.open_on.as_ref()
+    }
+
+    /// Every frame delivered so far, oldest first.
+    #[must_use]
+    pub fn shown(&self) -> &[Frame] {
+        &self.shown
+    }
+
+    /// What the audience sees now: the last frame while open, nothing when closed.
+    #[must_use]
+    pub fn on_screen_now(&self) -> Option<&Frame> {
+        self.open_on.as_ref().and_then(|_| self.shown.last())
+    }
+}
+
+impl OutputRenderer for FakeOutputRenderer {
+    fn open(&mut self, display: &Display) -> Result<(), UserError> {
+        self.open_on = Some(display.id.clone());
+        Ok(())
+    }
+
+    fn show(&mut self, frame: &Frame) -> Result<(), UserError> {
+        self.shown.push(frame.clone());
+        Ok(())
+    }
+
+    fn close(&mut self) {
+        self.open_on = None;
     }
 }

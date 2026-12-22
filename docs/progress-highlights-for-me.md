@@ -108,6 +108,8 @@ A short, dated log of everything done on SimplyProject, newest at the bottom. Ea
 
 **45. Extend my screens confirmed.** You tested it on your PC: the card appeared in Duplicate mode, the button switched to Extend, and the Display settings link worked. That finishes the M1 features. The M1 exit check is next.
 
+**46. M1 exit check written.** Added a test that drives 3 images through eyes, drag, delete and remove against a fake projector and checks the output equals the resolver each step. Wrote the manual checklist with what you verified and what is still untested.
+
 ## Open items
 
 - Theme switch inside the real app window needs a quick manual check (run `npm run tauri dev` from `app/ui`).
