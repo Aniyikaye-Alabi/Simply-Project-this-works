@@ -110,6 +110,8 @@ A short, dated log of everything done on SimplyProject, newest at the bottom. Ea
 
 **46. M1 exit check written.** Added a test that drives 3 images through eyes, drag, delete and remove against a fake projector and checks the output equals the resolver each step. Wrote the manual checklist with what you verified and what is still untested.
 
+**47. Milestone 2 started.** M1 is merged. First M2 piece: `sp-capture` now has the capture seam with a fake, the picker grouping, the rule that the audience screen and our own windows cannot be captured, and how minimised or closed windows affect a row. 7 tests pass. No real capture yet.
+
 ## Open items
 
 - Theme switch inside the real app window needs a quick manual check (run `npm run tauri dev` from `app/ui`).
