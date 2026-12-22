@@ -15,7 +15,7 @@ use tauri::{
     AppHandle, Emitter, Manager, PhysicalPosition, State, WebviewUrl, WebviewWindowBuilder,
 };
 
-use crate::show_list::ErrorView;
+use crate::show_list::{ErrorView, ShowListView};
 use crate::AppState;
 
 /// Label of the output window. Its capability file uses the same name.
@@ -146,13 +146,16 @@ impl OutputRenderer for WindowRenderer<'_> {
     }
 }
 
-/// The resolver's answer, as a frame.
-fn current_frame(app: &AppHandle) -> Frame {
-    let view = app.state::<AppState>().list().view();
+/// The resolver's answer, as a frame. No item on means standby, never a desktop.
+fn frame_for(view: &ShowListView) -> Frame {
     view.rows
         .iter()
         .find(|row| Some(row.id) == view.on_screen)
         .map_or(Frame::Standby, |row| Frame::Image(row.path.clone().into()))
+}
+
+fn current_frame(app: &AppHandle) -> Frame {
+    frame_for(&app.state::<AppState>().list().view())
 }
 
 fn provider(app: &AppHandle) -> WindowsDisplayProvider {
@@ -403,6 +406,110 @@ pub async fn output_frame(app: AppHandle) -> Result<FrameView, ErrorView> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// M1 exit check (PRD section 10): drop 3 images, toggle eyes, drag the order. What
+    /// the fake projector shows must equal the resolver's answer after every step.
+    #[test]
+    fn m1_exit_projector_output_matches_the_resolver_every_time() {
+        use crate::show_list::tests::png;
+        use crate::show_list::ShowList;
+        use sp_display::fake::FakeOutputRenderer;
+        use sp_display::{Display, DisplayId};
+
+        let dir = tempfile::tempdir().expect("dir");
+        let paths: Vec<_> = ["1.png", "2.png", "3.png"]
+            .iter()
+            .map(|name| png(dir.path(), name))
+            .collect();
+        // The list stores each file's full path, so compare against that form.
+        let full: Vec<String> = paths
+            .iter()
+            .map(|p| {
+                std::fs::canonicalize(p)
+                    .expect("canonical")
+                    .to_string_lossy()
+                    .into_owned()
+            })
+            .collect();
+        let screen = |name: &str, x: i32, primary: bool| Display {
+            id: DisplayId(name.to_owned()),
+            name: name.to_owned(),
+            width: 1920,
+            height: 1080,
+            scale_percent: 100,
+            x,
+            y: 0,
+            is_primary: primary,
+        };
+        let displays = [screen("LAPTOP", 0, true), screen("PROJECTOR", 1920, false)];
+        let laptop = DisplayId("LAPTOP".to_owned());
+        let projector = DisplayId("PROJECTOR".to_owned());
+
+        let mut list = ShowList::default();
+        let mut renderer = FakeOutputRenderer::new();
+        let mut session = OutputSession::new();
+        let ids: Vec<u64> = list
+            .add_images(&paths)
+            .view
+            .rows
+            .iter()
+            .map(|r| r.id)
+            .collect();
+
+        // After every step, the projector shows exactly the resolver's answer.
+        let check = |list: &ShowList, renderer: &FakeOutputRenderer, expect: Option<usize>| {
+            let view = list.view();
+            assert_eq!(view.on_screen, expect.map(|i| ids[i]));
+            let wanted = frame_for(&view);
+            assert_eq!(renderer.on_screen_now(), Some(&wanted));
+            match expect {
+                Some(i) => assert_eq!(wanted, Frame::Image(full[i].clone().into())),
+                None => assert_eq!(wanted, Frame::Standby),
+            }
+        };
+        let sync =
+            |list: &ShowList, renderer: &mut FakeOutputRenderer, session: &mut OutputSession| {
+                session
+                    .sync(Some(&laptop), &displays, &frame_for(&list.view()), renderer)
+                    .expect("sync");
+            };
+
+        // Go live with nothing on: standby, never a desktop (A3).
+        session
+            .start(
+                &projector,
+                Some(&laptop),
+                &displays,
+                &frame_for(&list.view()),
+                &mut renderer,
+            )
+            .expect("start");
+        assert_eq!(renderer.open_on(), Some(&projector));
+        check(&list, &renderer, None);
+
+        // Eyes on 2 and 3: picture 2 shows (A2).
+        for i in [1, 2] {
+            list.set_visible(ids[i], true).expect("eye");
+            sync(&list, &mut renderer, &mut session);
+        }
+        check(&list, &renderer, Some(1));
+
+        // Drag 3 above 2: picture 3 shows.
+        list.move_item(2, 1).expect("drag");
+        sync(&list, &mut renderer, &mut session);
+        check(&list, &renderer, Some(2));
+
+        // Picture 3's file is deleted: it is skipped, 2 shows (SL-6).
+        std::fs::remove_file(&paths[2]).expect("delete");
+        list.refresh_files();
+        sync(&list, &mut renderer, &mut session);
+        check(&list, &renderer, Some(1));
+
+        // Remove the one on screen: the next eligible takes over, then none.
+        list.remove(ids[1]).expect("remove");
+        sync(&list, &mut renderer, &mut session);
+        check(&list, &renderer, None);
+    }
 
     #[test]
     fn out_4_frames_reach_the_page_as_kind_and_path() {

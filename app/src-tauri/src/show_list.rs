@@ -254,13 +254,13 @@ impl ShowList {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::fs;
 
-    const PNG: &[u8] = &[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0];
+    pub(crate) const PNG: &[u8] = &[0x89, b'P', b'N', b'G', 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0];
 
-    fn png(dir: &Path, name: &str) -> PathBuf {
+    pub(crate) fn png(dir: &Path, name: &str) -> PathBuf {
         let path = dir.join(name);
         fs::write(&path, PNG).expect("write png");
         path
