@@ -17,6 +17,8 @@ fn main() {
         "output_frame",
         "output_choose",
         "output_identify",
+        "output_extend_screens",
+        "output_open_display_settings",
     ]);
     if let Err(err) = tauri_build::try_build(tauri_build::Attributes::new().app_manifest(commands))
     {

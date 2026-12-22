@@ -6,6 +6,7 @@
 //!
 //! Displays are identified by their device path, never by index (AGENTS.md section 10).
 
+mod arrange;
 mod convert;
 mod display;
 mod events;
@@ -16,6 +17,7 @@ mod target;
 #[cfg(windows)]
 mod windows_provider;
 
+pub use arrange::DisplayArranger;
 pub use display::{identify_numbers, Display, DisplayId};
 pub use events::{diff, DisplayEvent};
 pub use provider::DisplayProvider;

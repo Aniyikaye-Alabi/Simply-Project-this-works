@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M1: "Extend my screens" (OUT-3): with fewer than two screens, a card offers to switch Windows to Extend, with a link to Display settings.
 - M1: "Show on" screen list and Identify button (OUT-2): every screen with its number and resolution; picking one while showing moves the picture there; Identify flashes numbers for 3 seconds and is off while showing. Screen thumbnails wait for capture (M2).
 - M1: output window (OUT-1, OUT-4, OUT-5, OUT-6, CTL-4): "Start showing" puts the item on screen, or standby, fullscreen on the second screen. Pauses on unplug and resumes on replug. The output window can only receive frames (ADR 0003).
 - Fix (SL-7): the page security policy now matches the app policy, so thumbnails and the preview are no longer blocked. A test keeps the two in step.

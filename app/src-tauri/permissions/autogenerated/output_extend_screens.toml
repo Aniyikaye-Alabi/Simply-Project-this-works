@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-output-extend-screens"
+description = "Enables the output_extend_screens command without any pre-configured scope."
+commands.allow = ["output_extend_screens"]
+
+[[permission]]
+identifier = "deny-output-extend-screens"
+description = "Denies the output_extend_screens command without any pre-configured scope."
+commands.deny = ["output_extend_screens"]

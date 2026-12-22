@@ -16,6 +16,8 @@ function fakeOutput(first: OutputStatus) {
     stop: async () => (now = { ...now, state: "off" }),
     choose: async (selectedId) => (now = { ...now, selectedId }),
     identify: async () => undefined,
+    extendScreens: async () => (now = { ...off }),
+    openDisplaySettings: async () => undefined,
   };
   return api;
 }
@@ -79,6 +81,24 @@ describe("show on bar (OUT-1, CTL-4)", () => {
   it("out_2_identify_is_off_while_showing", async () => {
     render(<OutputBar api={fakeOutput({ ...off, state: "live" })} />);
     expect(await screen.findByRole("button", { name: en["output.identify"] })).toBeDisabled();
+  });
+
+  it("out_3_extending_replaces_the_card_with_the_second_screen", async () => {
+    const one = { ...off, selectedId: null, screens: [screenAt("L", 1, "Main screen", true)] };
+    render(<OutputBar api={fakeOutput(one)} />);
+    await userEvent.click(await screen.findByRole("button", { name: en["output.extend"] }));
+    expect(await screen.findByRole("option", { name: /Projector/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: en["output.extend"] })).not.toBeInTheDocument();
+  });
+
+  it("out_3_a_failed_extend_is_explained_and_settings_stay_available", async () => {
+    useShowList.setState({ errors: [] });
+    const failed = { code: "extend_failed", message: "Windows could not extend your screens.", suggestedFix: "Open Display settings." };
+    const api = { ...fakeOutput({ ...off, selectedId: null, screens: [] }), extendScreens: () => Promise.reject(failed) };
+    render(<OutputBar api={api} />);
+    await userEvent.click(await screen.findByRole("button", { name: en["output.extend"] }));
+    expect(useShowList.getState().errors).toEqual([failed]);
+    expect(screen.getByRole("button", { name: en["output.settings"] })).toBeEnabled();
   });
 
   it("has_no_axe_violations", async () => {

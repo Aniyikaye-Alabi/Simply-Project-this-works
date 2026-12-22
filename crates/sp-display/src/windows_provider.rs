@@ -9,17 +9,21 @@ use std::ffi::c_void;
 use std::mem::size_of;
 
 use sp_core::UserError;
-use windows::core::{BOOL, PCWSTR};
+use windows::core::{w, BOOL, PCWSTR};
+use windows::Win32::Devices::Display::{SetDisplayConfig, SDC_APPLY, SDC_TOPOLOGY_EXTEND};
 use windows::Win32::Foundation::{HWND, LPARAM, RECT};
 use windows::Win32::Graphics::Gdi::{
     EnumDisplayDevicesW, EnumDisplayMonitors, GetMonitorInfoW, MonitorFromWindow, DISPLAY_DEVICEW,
     HDC, HMONITOR, MONITORINFO, MONITORINFOEXW, MONITOR_DEFAULTTONULL,
 };
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
+use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
+    GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, SW_SHOWNORMAL, WS_EX_APPWINDOW,
+    WS_EX_TOOLWINDOW,
 };
 
+use crate::arrange::{extend_result, DisplayArranger};
 use crate::convert::{friendly_name, from_wide, scale_percent, size_from_edges};
 use crate::display::{Display, DisplayId};
 use crate::provider::DisplayProvider;
@@ -168,6 +172,40 @@ impl DisplayProvider for WindowsDisplayProvider {
             return None;
         }
         describe(monitor.0 as isize).map(|display| display.id)
+    }
+}
+
+impl DisplayArranger for WindowsDisplayProvider {
+    fn extend_screens(&self) -> Result<(), UserError> {
+        // SAFETY: with no path or mode arrays, a topology flag asks Windows to apply
+        // its saved "Extend" layout. No memory of ours is read or written.
+        let code = unsafe { SetDisplayConfig(None, None, SDC_TOPOLOGY_EXTEND | SDC_APPLY) };
+        extend_result(code)
+    }
+
+    fn open_display_settings(&self) -> Result<(), UserError> {
+        // SAFETY: every string is a fixed, zero-terminated constant. Nothing from the
+        // user or the UI reaches this call.
+        let result = unsafe {
+            ShellExecuteW(
+                None,
+                w!("open"),
+                w!("ms-settings:display"),
+                PCWSTR::null(),
+                PCWSTR::null(),
+                SW_SHOWNORMAL,
+            )
+        };
+        // ShellExecuteW reports success as a value above 32.
+        if result.0 as isize > 32 {
+            Ok(())
+        } else {
+            Err(UserError::new(
+                "settings_unavailable",
+                "Display settings could not be opened.",
+                "Open Windows Settings, then System, then Display.",
+            ))
+        }
     }
 }
 

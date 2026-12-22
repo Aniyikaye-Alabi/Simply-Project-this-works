@@ -26,6 +26,8 @@ export interface OutputApi {
   stop(): Promise<OutputStatus>;
   choose(id: string): Promise<OutputStatus>;
   identify(): Promise<void>;
+  extendScreens(): Promise<OutputStatus>;
+  openDisplaySettings(): Promise<void>;
 }
 
 export const tauriOutputApi: OutputApi = {
@@ -34,4 +36,6 @@ export const tauriOutputApi: OutputApi = {
   stop: () => invoke<OutputStatus>("output_stop"),
   choose: (id) => invoke<OutputStatus>("output_choose", { id }),
   identify: () => invoke("output_identify"),
+  extendScreens: () => invoke<OutputStatus>("output_extend_screens"),
+  openDisplaySettings: () => invoke("output_open_display_settings"),
 };

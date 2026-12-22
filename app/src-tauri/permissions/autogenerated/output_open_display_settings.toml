@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-output-open-display-settings"
+description = "Enables the output_open_display_settings command without any pre-configured scope."
+commands.allow = ["output_open_display_settings"]
+
+[[permission]]
+identifier = "deny-output-open-display-settings"
+description = "Denies the output_open_display_settings command without any pre-configured scope."
+commands.deny = ["output_open_display_settings"]
