@@ -10,5 +10,10 @@ publish.workspace = true
 [dependencies]
 sp-core.workspace = true
 
+[target.'cfg(windows)'.dev-dependencies]
+# Spike only (M2): measures capture latency in an example, not shipped.
+windows-capture = "2"
+windows = { version = "0.62", features = ["Win32_System_Performance"] }
+
 [lints]
 workspace = true
