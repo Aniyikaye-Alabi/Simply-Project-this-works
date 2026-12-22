@@ -106,6 +106,8 @@ A short, dated log of everything done on SimplyProject, newest at the bottom. Ea
 
 **44. "Extend my screens" added.** When only one screen is found, a card now says to connect a projector, with a button that switches Windows to Extend and a link to Display settings. Automated tests never change your real screens, so it needs your check.
 
+**45. Extend my screens confirmed.** You tested it on your PC: the card appeared in Duplicate mode, the button switched to Extend, and the Display settings link worked. That finishes the M1 features. The M1 exit check is next.
+
 ## Open items
 
 - Theme switch inside the real app window needs a quick manual check (run `npm run tauri dev` from `app/ui`).
