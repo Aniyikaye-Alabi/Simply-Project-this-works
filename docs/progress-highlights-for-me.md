@@ -113,6 +113,7 @@ A short, dated log of everything done on SimplyProject, newest at the bottom. Ea
 **47. Milestone 2 started.** M1 is merged. First M2 piece: `sp-capture` now has the capture seam with a fake, the picker grouping, the rule that the audience screen and our own windows cannot be captured, and how minimised or closed windows affect a row. 7 tests pass. No real capture yet.
 
 **48. Latency spike started.** First spike step: a small test program that captures a window or screen you pick for 10 seconds and reports how many frames per second arrive, how old each frame is, and how long copying it off the graphics card takes. It needs you to run it.
+**49. Capture results and the drawing test (22 Dec 2026).** Your numbers: 41 to 51 frames per second and a 4.7 ms copy, so capture is fast enough. The frame-age figure was wrong (two clocks). I built a second test that draws the picked window on your second monitor with wgpu, so we can judge the real delay by filming both screens.
 
 ## Open items
 

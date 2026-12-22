@@ -15,5 +15,10 @@ sp-core.workspace = true
 windows-capture = "2"
 windows = { version = "0.62", features = ["Win32_System_Performance"] }
 
+# Spike only (M2): draws captured frames on the output display with wgpu.
+wgpu = "26"
+winit = "0.30"
+pollster = "0.4"
+
 [lints]
 workspace = true
