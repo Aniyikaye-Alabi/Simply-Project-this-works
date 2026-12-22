@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2: `sp-capture` groundwork (CAP-1, CAP-3, CAP-4): the `CaptureProvider` trait with a fake, the picker grouping, the rule that the output screen and our own windows cannot be captured, and how a minimised or closed window affects its row. No Windows capture yet.
 - M1 exit check: automated test that drives the show list and a fake projector through drop, eyes, drag, delete and remove, and a manual checklist in `docs/test-plans/m1-exit-check.md`.
 - M1: "Extend my screens" (OUT-3): with fewer than two screens, a card offers to switch Windows to Extend, with a link to Display settings.
 - M1: "Show on" screen list and Identify button (OUT-2): every screen with its number and resolution; picking one while showing moves the picture there; Identify flashes numbers for 3 seconds and is off while showing. Screen thumbnails wait for capture (M2).
