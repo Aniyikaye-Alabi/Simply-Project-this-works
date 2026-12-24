@@ -2,6 +2,7 @@
 
 ## Unreleased
 - M2: `sp-capture` Windows provider lists open windows and reports closed or minimised ones (CAP-1, CAP-4). `list_sources` example prints them.
+- Fix: moved the `sp-display` fake's tests to the end of the file so newer Clippy no longer fails CI (`items_after_test_module`).
 - M2: ADR 0004 records that local capture is drawn natively with `wgpu` (spike passed, about 48 ms laptop to monitor on Intel HD 630). WebRTC stays for M5 remote.
 - M2 spike, step 2: `wgpu_output` example draws a captured window on the second monitor (latest frame only, letterboxed) to check delay against the 100 ms bar. Dev-only dependencies `wgpu`, `winit`, `pollster`; not shipped.
 - M2 spike, step 1: `capture_latency` example measures Windows Graphics Capture frame rate, frame age and GPU-to-memory copy cost. Dev-only dependency `windows-capture` (MIT); not shipped.

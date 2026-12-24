@@ -58,34 +58,6 @@ impl DisplayProvider for FakeDisplayProvider {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::display::test_support::display;
-
-    #[test]
-    fn fake_reports_what_it_was_given_and_what_changes() {
-        let mut fake = FakeDisplayProvider::new(vec![display("P", 0, true)], None);
-        assert_eq!(fake.displays().map(|d| d.len()), Ok(1));
-        fake.set_displays(vec![]);
-        assert_eq!(fake.displays().map(|d| d.len()), Ok(0));
-        fake.set_control(Some(DisplayId("P".into())));
-        assert_eq!(fake.control_window_display(), Some(DisplayId("P".into())));
-    }
-
-    #[test]
-    fn fake_failure_is_a_plain_language_user_error() {
-        let mut fake = FakeDisplayProvider::default();
-        fake.set_failing(true);
-        let err = fake.displays().err();
-        assert!(err.is_some());
-        if let Some(err) = err {
-            assert_eq!(err.code, "displays_unavailable");
-            assert!(!err.message.is_empty() && !err.suggested_fix.is_empty());
-        }
-    }
-}
-
 /// An [`OutputRenderer`] that draws nothing and remembers what it was told. For tests.
 #[derive(Debug, Clone, Default)]
 pub struct FakeOutputRenderer {
@@ -132,5 +104,33 @@ impl OutputRenderer for FakeOutputRenderer {
 
     fn close(&mut self) {
         self.open_on = None;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::display::test_support::display;
+
+    #[test]
+    fn fake_reports_what_it_was_given_and_what_changes() {
+        let mut fake = FakeDisplayProvider::new(vec![display("P", 0, true)], None);
+        assert_eq!(fake.displays().map(|d| d.len()), Ok(1));
+        fake.set_displays(vec![]);
+        assert_eq!(fake.displays().map(|d| d.len()), Ok(0));
+        fake.set_control(Some(DisplayId("P".into())));
+        assert_eq!(fake.control_window_display(), Some(DisplayId("P".into())));
+    }
+
+    #[test]
+    fn fake_failure_is_a_plain_language_user_error() {
+        let mut fake = FakeDisplayProvider::default();
+        fake.set_failing(true);
+        let err = fake.displays().err();
+        assert!(err.is_some());
+        if let Some(err) = err {
+            assert_eq!(err.code, "displays_unavailable");
+            assert!(!err.message.is_empty() && !err.suggested_fix.is_empty());
+        }
     }
 }
