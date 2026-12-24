@@ -117,8 +117,10 @@ A short, dated log of everything done on SimplyProject, newest at the bottom. Ea
 **49. Capture results and the drawing test (22 Dec 2026).** Your numbers: 41 to 51 frames per second and a 4.7 ms copy, so capture is fast enough. The frame-age figure was wrong (two clocks). I built a second test that draws the picked window on your second monitor with wgpu, so we can judge the real delay by filming both screens.
 
 **50. Capture decision recorded (24 Dec 2026).** Your tests pass the 100 ms bar: about 48 ms laptop to monitor, 42 frames per second. ADR 0004 records the choice to draw local capture natively with wgpu, skip the WebRTC loopback for now, and keep WebRTC for remote projection in M5.
-**51. Window list built (24 Dec 2026).** The app can now list your open windows for the picker: program name, title and size, skipping hidden helper windows. Minimised windows report their restored size. It also tells if a window closed or was minimised. On your PC it found 5 windows. No screen or button yet.
-**52. CI clippy failure fixed (24 Dec 2026).** GitHub’s newer Rust checker flagged test code placed before other code in one display file. I moved the tests to the end. My PC’s Rust version did not show it. No behaviour changed; display tests still pass (44).
+
+**51. Window list built (24 Dec 2026).** The app can now list your open windows for the picker: program name, title and size, skipping hidden helper windows. Minimised windows report their restored size. It also tells if a window closed or was minimised. On your PC it found 5 windows. No screen or button yet.
+
+**52. CI clippy failure fixed (24 Dec 2026).** GitHub’s newer Rust checker flagged test code placed before other code in one display file. I moved the tests to the end. My PC’s Rust version did not show it. No behaviour changed; display tests still pass (44).
 
 ## Open items
 
