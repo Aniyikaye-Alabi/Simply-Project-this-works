@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- M2: ADR 0004 records that local capture is drawn natively with `wgpu` (spike passed, about 48 ms laptop to monitor on Intel HD 630). WebRTC stays for M5 remote.
+- M2 spike, step 2: `wgpu_output` example draws a captured window on the second monitor (latest frame only, letterboxed) to check delay against the 100 ms bar. Dev-only dependencies `wgpu`, `winit`, `pollster`; not shipped.
+- M2 spike, step 1: `capture_latency` example measures Windows Graphics Capture frame rate, frame age and GPU-to-memory copy cost. Dev-only dependency `windows-capture` (MIT); not shipped.
 - M2: `sp-capture` groundwork (CAP-1, CAP-3, CAP-4): the `CaptureProvider` trait with a fake, the picker grouping, the rule that the output screen and our own windows cannot be captured, and how a minimised or closed window affects its row. No Windows capture yet.
 - M1 exit check: automated test that drives the show list and a fake projector through drop, eyes, drag, delete and remove, and a manual checklist in `docs/test-plans/m1-exit-check.md`.
 - M1: "Extend my screens" (OUT-3): with fewer than two screens, a card offers to switch Windows to Extend, with a link to Display settings.
