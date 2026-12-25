@@ -177,6 +177,18 @@
       "description": "Permission identifier",
       "oneOf": [
         {
+          "description": "Enables the capture_sources command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-capture-sources",
+          "markdownDescription": "Enables the capture_sources command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the capture_thumbnail command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-capture-thumbnail",
+          "markdownDescription": "Enables the capture_thumbnail command without any pre-configured scope."
+        },
+        {
           "description": "Enables the output_choose command without any pre-configured scope.",
           "type": "string",
           "const": "allow-output-choose",
@@ -259,6 +271,18 @@
           "type": "string",
           "const": "allow-show-list-set-visible",
           "markdownDescription": "Enables the show_list_set_visible command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the capture_sources command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-capture-sources",
+          "markdownDescription": "Denies the capture_sources command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the capture_thumbnail command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-capture-thumbnail",
+          "markdownDescription": "Denies the capture_thumbnail command without any pre-configured scope."
         },
         {
           "description": "Denies the output_choose command without any pre-configured scope.",

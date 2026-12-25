@@ -124,6 +124,8 @@ A short, dated log of everything done on SimplyProject, newest at the bottom. Ea
 
 **53. Preview pictures built (25 Dec 2026).** The app can now take a small preview picture of any open window or screen, shrunk to fit 320 by 180 and kept in the right shape. On your PC it took 0.2 to 0.3 seconds each and the colours matched. A window that is minimised or not drawing gets no picture instead of an error. No picker screen yet.
 
+**54. Picker backend wired (25 Dec 2026).** The app now has two commands for the picker: one lists screens and windows, the other gives a preview picture. The screen your audience sees and SimplyProject’s own windows are marked blocked, with a reason, and get no preview. Only the main window can call them. No picker screen yet.
+
 ## Open items
 
 - Theme switch inside the real app window needs a quick manual check (run `npm run tauri dev` from `app/ui`).

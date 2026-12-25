@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2: app commands `capture_sources` and `capture_thumbnail` for the picker (CAP-1, CAP-3): screens and windows grouped, the output screen and the app's own windows marked blocked, previews as PNG data URLs. Only the control window may call them.
 - M2: `sp-capture` takes small preview pictures of windows and screens (CAP-1): shrink, PNG, `Thumbnailer` trait with fake, Windows capture of one frame. `thumbnails` example saves them. `windows-capture` (MIT) and `png` are now app dependencies.
 - M2: `sp-capture` Windows provider lists open windows and reports closed or minimised ones (CAP-1, CAP-4). `list_sources` example prints them.
 - Fix: moved the `sp-display` fake's tests to the end of the file so newer Clippy no longer fails CI (`items_after_test_module`).

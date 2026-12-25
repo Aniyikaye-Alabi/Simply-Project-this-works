@@ -19,6 +19,8 @@ tauri = { version = "2", features = ["protocol-asset"] }
 tauri-plugin-dialog = "2"
 sp-core.workspace = true
 sp-display.workspace = true
+sp-capture.workspace = true
+base64 = "0.23"
 sp-media.workspace = true
 serde = { version = "1", features = ["derive"] }
 

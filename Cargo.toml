@@ -23,6 +23,7 @@ publish = false
 sp-core = { path = "crates/sp-core" }
 sp-media = { path = "crates/sp-media" }
 sp-display = { path = "crates/sp-display" }
+sp-capture = { path = "crates/sp-capture" }
 
 # AGENTS.md section 4.2: no panics on input, files, devices, network or IPC paths.
 # Tests are exempt via clippy.toml.

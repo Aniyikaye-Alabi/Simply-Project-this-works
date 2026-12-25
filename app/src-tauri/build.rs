@@ -11,6 +11,8 @@ fn main() {
         "show_list_set_visible",
         "show_list_move",
         "show_list_remove",
+        "capture_sources",
+        "capture_thumbnail",
         "output_status",
         "output_start",
         "output_stop",

@@ -168,6 +168,14 @@ fn provider(app: &AppHandle) -> WindowsDisplayProvider {
     }
 }
 
+/// The screen the output is on or would use, if any. The picker uses it to refuse
+/// capturing that screen (CAP-3).
+pub fn output_screen(app: &AppHandle) -> Option<DisplayId> {
+    let displays = provider(app).displays().ok()?;
+    let picked = app.state::<OutputState>().picked().clone();
+    selected_screen(picked.as_ref(), &displays)
+}
+
 /// Apply the current screens and list to the output. Does nothing when off.
 pub fn refresh(app: &AppHandle) {
     let state = app.state::<OutputState>();

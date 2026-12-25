@@ -3,6 +3,7 @@
 //! This crate only wires windows and IPC to the `sp-*` crates. Logic belongs in those
 //! crates, not here (AGENTS.md section 4.1).
 
+mod capture;
 mod output;
 mod show_list;
 
@@ -163,6 +164,8 @@ pub fn run() {
             show_list_set_visible,
             show_list_move,
             show_list_remove,
+            capture::capture_sources,
+            capture::capture_thumbnail,
             output::output_status,
             output::output_start,
             output::output_stop,
