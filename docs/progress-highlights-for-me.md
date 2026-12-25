@@ -122,6 +122,8 @@ A short, dated log of everything done on SimplyProject, newest at the bottom. Ea
 
 **52. CI clippy failure fixed (24 Dec 2026).** GitHub’s newer Rust checker flagged test code placed before other code in one display file. I moved the tests to the end. My PC’s Rust version did not show it. No behaviour changed; display tests still pass (44).
 
+**53. Preview pictures built (25 Dec 2026).** The app can now take a small preview picture of any open window or screen, shrunk to fit 320 by 180 and kept in the right shape. On your PC it took 0.2 to 0.3 seconds each and the colours matched. A window that is minimised or not drawing gets no picture instead of an error. No picker screen yet.
+
 ## Open items
 
 - Theme switch inside the real app window needs a quick manual check (run `npm run tauri dev` from `app/ui`).

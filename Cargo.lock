@@ -3993,8 +3993,10 @@ dependencies = [
 name = "sp-capture"
 version = "0.0.0"
 dependencies = [
+ "png",
  "pollster",
  "sp-core",
+ "sp-display",
  "wgpu",
  "windows 0.62.2",
  "windows-capture",

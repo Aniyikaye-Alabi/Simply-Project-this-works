@@ -9,8 +9,10 @@ publish.workspace = true
 
 [dependencies]
 sp-core.workspace = true
+png = "0.18"
 
 [target.'cfg(windows)'.dependencies]
+windows-capture = "2"
 windows = { version = "0.62", features = [
     "Win32_Foundation",
     "Win32_Graphics_Dwm",
@@ -19,8 +21,8 @@ windows = { version = "0.62", features = [
 ] }
 
 [target.'cfg(windows)'.dev-dependencies]
+sp-display.workspace = true
 # Spike only (M2): measures capture latency in an example, not shipped.
-windows-capture = "2"
 windows = { version = "0.62", features = ["Win32_System_Performance"] }
 
 # Spike only (M2): draws captured frames on the output display with wgpu.

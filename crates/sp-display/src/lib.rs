@@ -26,4 +26,4 @@ pub use target::{
     check_live, preselect, selected_screen, LiveCheck, OutputTarget, Preselection, TargetChange,
 };
 #[cfg(windows)]
-pub use windows_provider::{hide_from_window_switcher, WindowsDisplayProvider};
+pub use windows_provider::{hide_from_window_switcher, monitor_handle, WindowsDisplayProvider};
