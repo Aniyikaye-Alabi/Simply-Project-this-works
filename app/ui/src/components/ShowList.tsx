@@ -9,11 +9,14 @@ import {
   type DragEndEvent,
 } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { tauriCaptureApi, type CaptureApi } from "../api/captureApi";
+import { insideApp } from "../api/showListApi";
 import type { RowView } from "../api/types";
 import { useFileDrop } from "../hooks/useFileDrop";
 import { t } from "../i18n";
 import { useShowList } from "../state/showListStore";
+import { CapturePicker } from "./CapturePicker";
 import { ShowListRow } from "./ShowListRow";
 
 /**
@@ -50,7 +53,8 @@ function announcements(rows: readonly RowView[]): Announcements {
   };
 }
 
-export function ShowList() {
+export function ShowList({ capture = insideApp() ? tauriCaptureApi : null }: { capture?: CaptureApi | null }) {
+  const [picking, setPicking] = useState(false);
   const view = useShowList((s) => s.view);
   const load = useShowList((s) => s.load);
   const addPaths = useShowList((s) => s.addPaths);
@@ -89,15 +93,27 @@ export function ShowList() {
         <h2 id="show-list-title" className="text-lg font-semibold">
           {t("list.title")}
         </h2>
-        <button
-          type="button"
-          onClick={() => void addWithPicker()}
-          aria-label={t("list.addHint")}
-          className="bg-primary px-4 font-semibold text-on-primary"
-        >
-          {t("list.add")}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          {capture && (
+            <button
+              type="button"
+              onClick={() => setPicking(true)}
+              className="border border-border bg-surface-2 px-4"
+            >
+              {t("capture.open")}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => void addWithPicker()}
+            aria-label={t("list.addHint")}
+            className="bg-primary px-4 font-semibold text-on-primary"
+          >
+            {t("list.add")}
+          </button>
+        </div>
       </div>
+      {capture && picking && <CapturePicker api={capture} onClose={() => setPicking(false)} />}
 
       {view === null ? (
         <p role="status" className="py-8 text-center text-text-muted">

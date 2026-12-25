@@ -126,6 +126,8 @@ A short, dated log of everything done on SimplyProject, newest at the bottom. Ea
 
 **54. Picker backend wired (25 Dec 2026).** The app now has two commands for the picker: one lists screens and windows, the other gives a preview picture. The screen your audience sees and SimplyProject’s own windows are marked blocked, with a reason, and get no preview. Only the main window can call them. No picker screen yet.
 
+**55. Picker screen built (25 Dec 2026).** There is now an “Add window or screen” button next to Add. It opens a window with your screens and open windows as cards with live previews that refresh every few seconds. The audience screen and SimplyProject itself are greyed out with a reason. Choosing one does not add it yet; that is the next step.
+
 ## Open items
 
 - Theme switch inside the real app window needs a quick manual check (run `npm run tauri dev` from `app/ui`).
