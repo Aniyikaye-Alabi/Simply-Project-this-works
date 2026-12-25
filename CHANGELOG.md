@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Fix: a captured window that is closed or minimised now shows on its row within about a second, without touching the eye (A4, CAP-4). The list re-reads itself while it holds any window or screen.
 - M2: windows and screens can now be added to the show list (CAP-1, CAP-4): `capture_add` re-checks the pick, rows keep the eye off, show a live picture, a "Window is minimised" badge, and turn Not available when the window closes so the next item takes over. Not drawn on the projector yet (shows standby).
 - Fix: in the picker, Up and Down arrows now move between rows of cards instead of sideways (CAP-1).
 - M2: "Add window or screen" picker in the control window (CAP-1, CAP-3): Screens and Windows groups with refreshing previews, blocked rows explained, keyboard and screen-reader friendly. Adding to the show list comes next.

@@ -189,6 +189,43 @@ describe("window and screen picker (CAP-1, CAP-3)", () => {
     expect(screen.getByText(en["badge.notAvailable"])).toBeInTheDocument();
   });
 
+  it("a4_a_window_closed_while_its_eye_is_on_turns_not_available_without_any_click", async () => {
+    let state: "ready" | "unavailable" = "ready";
+    const call = () =>
+      row(1, "Call", {
+        kind: "capture",
+        source: "window:1",
+        visible: true,
+        state,
+        badge: state === "ready" ? "onScreen" : "notAvailable",
+      });
+    const api = createFakeApi().api;
+    api.get = async () => ({ rows: [call()], onScreen: state === "ready" ? 1 : null });
+    useShowList.setState({ api, view: null, errors: [] });
+    render(<ShowList capture={null} pollMs={20} />);
+    expect(await screen.findByText(en["badge.onScreen"])).toBeInTheDocument();
+    state = "unavailable"; // the user closes the window; nobody touches the app
+    expect(await screen.findByText(en["badge.notAvailable"])).toBeInTheDocument();
+    expect(screen.queryByText(en["badge.onScreen"])).not.toBeInTheDocument();
+  });
+
+  it("a_failed_poll_keeps_the_list_and_shows_no_error", async () => {
+    let fail = false;
+    const api = createFakeApi([row(1, "Call", { kind: "capture", source: "window:1" })]).api;
+    const get = api.get.bind(api);
+    api.get = async () => {
+      if (fail) throw new Error("hiccup");
+      return get();
+    };
+    useShowList.setState({ api, view: null, errors: [] });
+    render(<ShowList capture={null} pollMs={20} />);
+    await screen.findByText("Call");
+    fail = true;
+    await new Promise((r) => setTimeout(r, 120));
+    expect(screen.getByText("Call")).toBeInTheDocument();
+    expect(useShowList.getState().errors).toEqual([]);
+  });
+
   it("cap_4_a_captured_picture_keeps_the_last_frame_when_later_ones_fail", async () => {
     let calls = 0;
     const api: CaptureApi = {

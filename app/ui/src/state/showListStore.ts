@@ -7,6 +7,8 @@ interface ShowListState {
   errors: ErrorView[];
   api: ShowListApi;
   load(): Promise<void>;
+  /** Quietly re-read the list so a closed window shows up at once. Never shows an error. */
+  poll(): Promise<void>;
   addPaths(paths: string[]): Promise<void>;
   addWithPicker(): Promise<void>;
   setVisible(id: number, visible: boolean): Promise<void>;
@@ -45,6 +47,13 @@ export const useShowList = create<ShowListState>((set, get) => {
         set({ view: await get().api.get() });
       } catch (error) {
         set({ view: { rows: [], onScreen: null }, errors: [toErrorView(error)] });
+      }
+    },
+    async poll() {
+      try {
+        set({ view: await get().api.get() });
+      } catch {
+        // The next poll tries again; a hiccup must not wipe the list or nag the user.
       }
     },
     addPaths: (paths) => updateFromAdd((api) => api.add(paths)),
