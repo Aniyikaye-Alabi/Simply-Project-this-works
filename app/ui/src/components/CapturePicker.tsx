@@ -3,6 +3,7 @@ import type { CaptureApi, PickerEntry, PickerList } from "../api/captureApi";
 import { toErrorView } from "../api/showListApi";
 import type { ErrorView } from "../api/types";
 import { t } from "../i18n";
+import { nextVertical } from "./pickerNav";
 
 /** How long to wait between rounds of fresh previews while the picker is open. */
 const LIVE_EVERY_MS = 2500;
@@ -15,12 +16,14 @@ function Group({
   previews,
   selected,
   onSelect,
+  onArrow,
 }: {
   title: string;
   entries: PickerEntry[];
   previews: Previews;
   selected: string | null;
   onSelect: (id: string) => void;
+  onArrow: (event: React.KeyboardEvent<HTMLInputElement>, id: string) => void;
 }) {
   if (entries.length === 0) return null;
   return (
@@ -46,6 +49,7 @@ function Group({
                   disabled={entry.blocked !== null}
                   aria-describedby={entry.blocked ? reasonId : undefined}
                   onChange={() => onSelect(entry.id)}
+                  onKeyDown={(event) => onArrow(event, entry.id)}
                 />
                 <span className="flex aspect-video items-center justify-center overflow-hidden rounded-[10px] bg-bg">
                   {preview && preview !== "none" ? (
@@ -177,6 +181,24 @@ export function CapturePicker({
     [onClose],
   );
 
+  // Up and Down jump a row. Left and Right keep the browser's own radio behaviour.
+  const onArrow = useCallback((event: React.KeyboardEvent<HTMLInputElement>, id: string) => {
+    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+    const inputs = [...(dialog.current?.querySelectorAll<HTMLInputElement>('input[name="capture-pick"]:not(:disabled)') ?? [])];
+    const boxes = inputs.map((input) => {
+      const rect = (input.closest("label") ?? input).getBoundingClientRect();
+      return { id: input.value, left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom };
+    });
+    event.preventDefault();
+    const target = nextVertical(boxes, id, event.key === "ArrowUp" ? "up" : "down");
+    const input = inputs.find((i) => i.value === target);
+    // Like a native radio group, moving also selects.
+    if (input) {
+      input.focus();
+      input.click();
+    }
+  }, []);
+
   const noWindows = list !== null && list.windows.length === 0;
 
   return (
@@ -219,6 +241,7 @@ export function CapturePicker({
                 previews={previews}
                 selected={selected}
                 onSelect={setSelected}
+                onArrow={onArrow}
               />
               <Group
                 title={t("capture.windows")}
@@ -226,6 +249,7 @@ export function CapturePicker({
                 previews={previews}
                 selected={selected}
                 onSelect={setSelected}
+                onArrow={onArrow}
               />
               {noWindows && <p className="text-text-muted">{t("capture.noWindows")}</p>}
             </>

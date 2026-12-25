@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Fix: in the picker, Up and Down arrows now move between rows of cards instead of sideways (CAP-1).
 - M2: "Add window or screen" picker in the control window (CAP-1, CAP-3): Screens and Windows groups with refreshing previews, blocked rows explained, keyboard and screen-reader friendly. Adding to the show list comes next.
 - M2: app commands `capture_sources` and `capture_thumbnail` for the picker (CAP-1, CAP-3): screens and windows grouped, the output screen and the app's own windows marked blocked, previews as PNG data URLs. Only the control window may call them.
 - M2: `sp-capture` takes small preview pictures of windows and screens (CAP-1): shrink, PNG, `Thumbnailer` trait with fake, Windows capture of one frame. `thumbnails` example saves them. `windows-capture` (MIT) and `png` are now app dependencies.

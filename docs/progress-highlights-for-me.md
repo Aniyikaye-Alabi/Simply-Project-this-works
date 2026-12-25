@@ -128,6 +128,8 @@ A short, dated log of everything done on SimplyProject, newest at the bottom. Ea
 
 **55. Picker screen built (25 Dec 2026).** There is now an “Add window or screen” button next to Add. It opens a window with your screens and open windows as cards with live previews that refresh every few seconds. The audience screen and SimplyProject itself are greyed out with a reason. Choosing one does not add it yet; that is the next step.
 
+**56. Picker arrow keys fixed (25 Dec 2026).** You found that Up and Down moved sideways through the picker cards. That was not intended: the cards behave like radio buttons, which follow reading order. Up and Down now jump a row, Left and Right still move along the row, and the focus stays put at the top and bottom.
+
 ## Open items
 
 - Theme switch inside the real app window needs a quick manual check (run `npm run tauri dev` from `app/ui`).

@@ -121,6 +121,27 @@ describe("window and screen picker (CAP-1, CAP-3)", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("ctl_keyboard_up_and_down_move_between_rows_not_along_the_row", async () => {
+    // A 2-column grid: Main screen | Projector(blocked) / Slides | Call.
+    const places: Record<string, [number, number]> = { "Main screen": [0, 0], Slides: [0, 1], Call: [1, 1] };
+    const spy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const hit = Object.entries(places).find(([name]) => this.textContent?.startsWith(name) || this.textContent?.includes(name));
+      const [col, row] = hit ? hit[1] : [9, 9];
+      return { left: col * 100, right: col * 100 + 90, top: row * 100, bottom: row * 100 + 90, width: 90, height: 90, x: col * 100, y: row * 100, toJSON: () => ({}) };
+    });
+    try {
+      render(<CapturePicker api={fakeCapture().api} onClose={() => undefined} liveMs={null} />);
+      const main = await screen.findByRole("radio", { name: /Main screen/ });
+      main.focus();
+      await userEvent.keyboard("{ArrowDown}");
+      expect(screen.getByRole("radio", { name: /Slides/ })).toHaveFocus();
+      await userEvent.keyboard("{ArrowUp}");
+      expect(main).toHaveFocus();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it("cap_1_adding_is_not_offered_yet_and_says_so", async () => {
     render(<CapturePicker api={fakeCapture().api} onClose={() => undefined} liveMs={null} />);
     await screen.findByRole("radio", { name: /Slides/ });
