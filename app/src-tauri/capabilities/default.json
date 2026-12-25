@@ -11,6 +11,8 @@
     "allow-show-list-set-visible",
     "allow-show-list-move",
     "allow-show-list-remove",
+    "allow-capture-sources",
+    "allow-capture-thumbnail",
     "allow-output-status",
     "allow-output-start",
     "allow-output-stop",

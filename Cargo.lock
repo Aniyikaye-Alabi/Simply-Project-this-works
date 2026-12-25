@@ -3852,8 +3852,10 @@ checksum = "e3a9fe34e3e7a50316060351f37187a3f546bce95496156754b601a5fa71b76e"
 name = "simplyproject-app"
 version = "0.0.0"
 dependencies = [
+ "base64 0.23.1",
  "serde",
  "serde_json",
+ "sp-capture",
  "sp-core",
  "sp-display",
  "sp-media",
