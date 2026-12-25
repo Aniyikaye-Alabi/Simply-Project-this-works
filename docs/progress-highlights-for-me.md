@@ -130,6 +130,8 @@ A short, dated log of everything done on SimplyProject, newest at the bottom. Ea
 
 **56. Picker arrow keys fixed (25 Dec 2026).** You found that Up and Down moved sideways through the picker cards. That was not intended: the cards behave like radio buttons, which follow reading order. Up and Down now jump a row, Left and Right still move along the row, and the focus stays put at the top and bottom.
 
+**57. Windows and screens join the show list (25 Dec 2026).** In the picker, choose a window or screen and press Add: it becomes a row with a live picture, eye off. If the window is minimised the row says so and keeps its last picture; if it closes the row turns Not available and the next item takes over. It is not on the projector yet; that is the last piece.
+
 ## Open items
 
 - Theme switch inside the real app window needs a quick manual check (run `npm run tauri dev` from `app/ui`).

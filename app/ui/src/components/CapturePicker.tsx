@@ -82,17 +82,19 @@ function Group({
 }
 
 /**
- * "Add window or screen": a visual picker with live previews (CAP-1). Choosing one for
- * the show list arrives with capture items; for now it lists, previews and explains
- * what is blocked (CAP-3).
+ * "Add window or screen": a visual picker with live previews (CAP-1). Explains what is
+ * blocked (CAP-3) and hands the chosen one to the show list.
  */
 export function CapturePicker({
   api,
   onClose,
+  onAdd,
   liveMs = LIVE_EVERY_MS,
 }: {
   api: CaptureApi;
   onClose: () => void;
+  /** Called with the chosen id. The dialog closes after. */
+  onAdd: (id: string) => void;
   /** Pause between preview rounds. `null` takes one round only (tests). */
   liveMs?: number | null;
 }) {
@@ -257,11 +259,17 @@ export function CapturePicker({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-text-muted">{t("capture.soon")}</p>
+          <p className="text-text-muted">{t("capture.hint")}</p>
           <div className="flex gap-3">
             <button
               type="button"
-              disabled
+              disabled={selected === null}
+              onClick={() => {
+                if (selected !== null) {
+                  onAdd(selected);
+                  onClose();
+                }
+              }}
               className="min-h-10 rounded-[10px] bg-primary px-4 text-on-primary disabled:opacity-50"
             >
               {t("capture.add")}

@@ -13,6 +13,7 @@ fn main() {
         "show_list_remove",
         "capture_sources",
         "capture_thumbnail",
+        "capture_add",
         "output_status",
         "output_start",
         "output_stop",

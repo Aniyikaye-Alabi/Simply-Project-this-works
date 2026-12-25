@@ -4,10 +4,11 @@
 //! file's path, checks files with `sp-media`, and shapes the result for the UI. It
 //! has no Tauri types, so it is tested without a window.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
+use sp_capture::{row_effect, CaptureProvider, SourceId};
 use sp_core::{
     badges, resolve, Badge, Controls, CueStack, Item, ItemId, ItemState, Program, UserError,
 };
@@ -24,6 +25,10 @@ pub const MAX_PATHS_PER_ADD: usize = 1000;
 pub struct ShowList {
     stack: CueStack,
     paths: HashMap<ItemId, PathBuf>,
+    /// Items that are a window or screen, by what they capture (CAP-1).
+    captures: HashMap<ItemId, SourceId>,
+    /// Captured windows that are minimised right now (CAP-4).
+    minimised: HashSet<ItemId>,
     next_id: u64,
 }
 
@@ -44,6 +49,12 @@ pub struct RowView {
     /// Where the file is, so the control window can draw a thumbnail and the preview.
     /// For display only. It is never logged.
     pub path: String,
+    /// `image` or `capture`.
+    pub kind: &'static str,
+    /// For a capture: the opaque screen or window id the picker uses. Empty for pictures.
+    pub source: String,
+    /// A captured window that is minimised: it keeps its last picture (CAP-4).
+    pub minimised: bool,
 }
 
 /// The whole list, as the UI sees it.
@@ -201,7 +212,53 @@ impl ShowList {
         let id = ItemId(id);
         self.stack.remove(id).ok_or_else(unknown_item)?;
         self.paths.remove(&id);
+        self.captures.remove(&id);
+        self.minimised.remove(&id);
         Ok(())
+    }
+
+    /// Add a window or screen at the bottom, with the eye off (CAP-1). The caller has
+    /// already checked it is listed and may be picked (CAP-3).
+    ///
+    /// # Errors
+    /// The list is full.
+    pub fn add_capture(&mut self, source: SourceId, name: String) -> Result<(), UserError> {
+        if self.stack.len() >= MAX_ITEMS {
+            return Err(UserError::new(
+                "list_full",
+                "The show list is full.",
+                "Remove some items, then add the rest.",
+            ));
+        }
+        let id = ItemId(self.next_id);
+        self.next_id = self.next_id.saturating_add(1);
+        self.stack.push(Item {
+            id,
+            name,
+            visible: false,
+            state: ItemState::Ready,
+        });
+        self.captures.insert(id, source);
+        Ok(())
+    }
+
+    /// Re-check every captured window or screen. A closed one becomes `Unavailable` and
+    /// is skipped on screen; a minimised one stays `Ready` with a badge (CAP-4, A4).
+    pub fn refresh_captures(&mut self, provider: &dyn CaptureProvider) {
+        let checks: Vec<(ItemId, SourceId)> = self
+            .captures
+            .iter()
+            .map(|(id, source)| (*id, source.clone()))
+            .collect();
+        for (id, source) in checks {
+            let effect = row_effect(provider.status(&source));
+            self.stack.set_state(id, effect.state);
+            if effect.minimised_badge {
+                self.minimised.insert(id);
+            } else {
+                self.minimised.remove(&id);
+            }
+        }
     }
 
     /// Re-check that each file is still there. A file that disappears becomes
@@ -243,6 +300,17 @@ impl ShowList {
                     .get(&item.id)
                     .map(|p| p.to_string_lossy().into_owned())
                     .unwrap_or_default(),
+                kind: if self.captures.contains_key(&item.id) {
+                    "capture"
+                } else {
+                    "image"
+                },
+                source: self
+                    .captures
+                    .get(&item.id)
+                    .map(crate::capture::id_text)
+                    .unwrap_or_default(),
+                minimised: self.minimised.contains(&item.id),
             })
             .collect();
         let on_screen = match resolve::<()>(&self.stack, Controls::default(), None) {
@@ -415,5 +483,122 @@ pub(crate) mod tests {
         let json = serde_json::to_string(&list.view()).expect("json");
         assert!(json.contains("\"onScreen\":"), "{json}");
         assert!(json.contains("\"badge\":\"onScreen\""), "{json}");
+    }
+
+    mod captures {
+        use sp_capture::fake::FakeCaptureProvider;
+        use sp_capture::{Candidate, SourceStatus};
+
+        use super::*;
+
+        fn window(handle: u64) -> Candidate {
+            Candidate {
+                id: SourceId::Window(handle),
+                title: "Call".to_owned(),
+                app: None,
+                width: 1280,
+                height: 720,
+            }
+        }
+
+        fn id_of(list: &ShowList, name: &str) -> u64 {
+            list.view()
+                .rows
+                .iter()
+                .find(|r| r.name == name)
+                .map(|r| r.id)
+                .expect("row")
+        }
+
+        #[test]
+        fn cap_1_a_captured_window_is_added_with_the_eye_off_and_its_source_kept() {
+            let mut list = ShowList::default();
+            assert!(list
+                .add_capture(SourceId::Window(7), "Call".to_owned())
+                .is_ok());
+            let view = list.view();
+            let row = view.rows.first().expect("row");
+            assert_eq!(
+                (row.kind, row.visible, row.state),
+                ("capture", false, "ready")
+            );
+            assert_eq!(row.source, "window:7");
+            assert_eq!(row.path, "");
+            assert_eq!(view.on_screen, None);
+        }
+
+        #[test]
+        fn a4_a_closed_window_becomes_unavailable_and_the_next_item_takes_over() {
+            let dir = tempfile::tempdir().expect("dir");
+            let mut list = ShowList::default();
+            list.add_images(&[png(dir.path(), "a.png")]);
+            list.add_capture(SourceId::Window(1), "Call".to_owned())
+                .expect("add");
+            let (picture, call) = (id_of(&list, "a.png"), id_of(&list, "Call"));
+            list.move_item(1, 0).expect("move");
+            list.set_visible(picture, true).expect("eye");
+            list.set_visible(call, true).expect("eye");
+
+            let mut fake = FakeCaptureProvider::new(vec![window(1)]);
+            list.refresh_captures(&fake);
+            assert_eq!(list.view().on_screen, Some(call));
+
+            fake.set_status(SourceId::Window(1), SourceStatus::Gone);
+            list.refresh_captures(&fake);
+            let view = list.view();
+            assert_eq!(view.on_screen, Some(picture));
+            let row = view.rows.iter().find(|r| r.id == call).expect("row");
+            assert_eq!((row.state, row.badge), ("unavailable", "notAvailable"));
+        }
+
+        #[test]
+        fn cap_4_a_minimised_window_stays_ready_with_a_badge_and_clears_when_restored() {
+            let mut list = ShowList::default();
+            list.add_capture(SourceId::Window(1), "Call".to_owned())
+                .expect("add");
+            let call = id_of(&list, "Call");
+            list.set_visible(call, true).expect("eye");
+            let mut fake = FakeCaptureProvider::new(vec![window(1)]);
+
+            fake.set_status(SourceId::Window(1), SourceStatus::Minimised);
+            list.refresh_captures(&fake);
+            let row = list.view().rows.remove(0);
+            assert_eq!((row.state, row.minimised), ("ready", true));
+            assert_eq!(list.view().on_screen, Some(call));
+
+            fake.set_status(SourceId::Window(1), SourceStatus::Live);
+            list.refresh_captures(&fake);
+            assert!(!list.view().rows.remove(0).minimised);
+        }
+
+        #[test]
+        fn cap_4_a_window_that_comes_back_is_ready_again() {
+            let mut list = ShowList::default();
+            list.add_capture(SourceId::Window(1), "Call".to_owned())
+                .expect("add");
+            let mut fake = FakeCaptureProvider::new(vec![window(1)]);
+            fake.set_status(SourceId::Window(1), SourceStatus::Gone);
+            list.refresh_captures(&fake);
+            assert_eq!(
+                list.view().rows.first().map(|r| r.state),
+                Some("unavailable")
+            );
+            fake.set_status(SourceId::Window(1), SourceStatus::Live);
+            list.refresh_captures(&fake);
+            assert_eq!(list.view().rows.first().map(|r| r.state), Some("ready"));
+        }
+
+        #[test]
+        fn cap_1_removing_a_capture_forgets_it() {
+            let mut list = ShowList::default();
+            list.add_capture(SourceId::Window(1), "Call".to_owned())
+                .expect("add");
+            let call = id_of(&list, "Call");
+            list.remove(call).expect("remove");
+            assert!(list.view().rows.is_empty());
+            // Refreshing with nothing to check must not bring it back.
+            list.refresh_captures(&FakeCaptureProvider::new(vec![window(1)]));
+            assert!(list.view().rows.is_empty());
+        }
     }
 }

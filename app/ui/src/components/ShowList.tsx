@@ -11,7 +11,7 @@ import {
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useCallback, useEffect, useState } from "react";
 import { tauriCaptureApi, type CaptureApi } from "../api/captureApi";
-import { insideApp } from "../api/showListApi";
+import { insideApp, toErrorView } from "../api/showListApi";
 import type { RowView } from "../api/types";
 import { useFileDrop } from "../hooks/useFileDrop";
 import { t } from "../i18n";
@@ -113,7 +113,18 @@ export function ShowList({ capture = insideApp() ? tauriCaptureApi : null }: { c
           </button>
         </div>
       </div>
-      {capture && picking && <CapturePicker api={capture} onClose={() => setPicking(false)} />}
+      {capture && picking && (
+        <CapturePicker
+          api={capture}
+          onClose={() => setPicking(false)}
+          onAdd={(id) => {
+            capture.add(id).then(
+              (result) => useShowList.setState({ view: result.view, errors: result.errors }),
+              (error: unknown) => useShowList.setState({ errors: [toErrorView(error)] }),
+            );
+          }}
+        />
+      )}
 
       {view === null ? (
         <p role="status" className="py-8 text-center text-text-muted">
@@ -142,6 +153,7 @@ export function ShowList({ capture = insideApp() ? tauriCaptureApi : null }: { c
                   <ShowListRow
                     key={row.id}
                     row={row}
+                    capture={capture}
                     onToggleEye={() => void setVisible(row.id, !row.visible)}
                     onRemove={() => void remove(row.id)}
                   />

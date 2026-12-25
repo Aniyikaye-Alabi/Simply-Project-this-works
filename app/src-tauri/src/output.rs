@@ -147,10 +147,13 @@ impl OutputRenderer for WindowRenderer<'_> {
 }
 
 /// The resolver's answer, as a frame. No item on means standby, never a desktop.
+///
+/// A window or screen is not drawn on the projector yet (the next step, ADR 0004), so
+/// it shows standby, never a wrong picture.
 fn frame_for(view: &ShowListView) -> Frame {
     view.rows
         .iter()
-        .find(|row| Some(row.id) == view.on_screen)
+        .find(|row| Some(row.id) == view.on_screen && row.kind == "image")
         .map_or(Frame::Standby, |row| Frame::Image(row.path.clone().into()))
 }
 
@@ -200,7 +203,12 @@ pub fn refresh(app: &AppHandle) {
 pub fn watch(app: AppHandle) {
     std::thread::spawn(move || loop {
         std::thread::sleep(WATCH_EVERY);
-        app.state::<AppState>().list().refresh_files();
+        {
+            let state = app.state::<AppState>();
+            let mut list = state.list();
+            list.refresh_files();
+            list.refresh_captures(&crate::capture::real_provider());
+        }
         refresh(&app);
     });
 }

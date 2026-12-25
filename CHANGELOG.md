@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2: windows and screens can now be added to the show list (CAP-1, CAP-4): `capture_add` re-checks the pick, rows keep the eye off, show a live picture, a "Window is minimised" badge, and turn Not available when the window closes so the next item takes over. Not drawn on the projector yet (shows standby).
 - Fix: in the picker, Up and Down arrows now move between rows of cards instead of sideways (CAP-1).
 - M2: "Add window or screen" picker in the control window (CAP-1, CAP-3): Screens and Windows groups with refreshing previews, blocked rows explained, keyboard and screen-reader friendly. Adding to the show list comes next.
 - M2: app commands `capture_sources` and `capture_thumbnail` for the picker (CAP-1, CAP-3): screens and windows grouped, the output screen and the app's own windows marked blocked, previews as PNG data URLs. Only the control window may call them.

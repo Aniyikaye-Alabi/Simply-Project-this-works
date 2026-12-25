@@ -11,6 +11,12 @@ export interface RowView {
   badge: RowBadge;
   /** For drawing a thumbnail only. Never log it. */
   path: string;
+  /** A picture file, or a window or screen being captured. */
+  kind: "image" | "capture";
+  /** For a capture: the id the picker uses. Empty for pictures. */
+  source: string;
+  /** A captured window that is minimised. Its last picture is kept. */
+  minimised: boolean;
 }
 
 export interface ShowListView {
