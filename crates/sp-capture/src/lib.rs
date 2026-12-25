@@ -9,13 +9,19 @@ mod convert;
 pub mod fake;
 mod provider;
 mod source;
+mod thumbnail;
 #[cfg(windows)]
 mod windows_provider;
+#[cfg(windows)]
+mod windows_thumbnailer;
 
 pub use provider::CaptureProvider;
 pub use source::{
     check_pickable, group, row_effect, Candidate, Excluded, PickerGroups, RowEffect, SourceId,
     SourceStatus,
 };
+pub use thumbnail::{no_picture, Thumbnail, Thumbnailer};
 #[cfg(windows)]
 pub use windows_provider::WindowsCaptureProvider;
+#[cfg(windows)]
+pub use windows_thumbnailer::WindowsThumbnailer;

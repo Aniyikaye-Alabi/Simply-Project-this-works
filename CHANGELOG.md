@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2: `sp-capture` takes small preview pictures of windows and screens (CAP-1): shrink, PNG, `Thumbnailer` trait with fake, Windows capture of one frame. `thumbnails` example saves them. `windows-capture` (MIT) and `png` are now app dependencies.
 - M2: `sp-capture` Windows provider lists open windows and reports closed or minimised ones (CAP-1, CAP-4). `list_sources` example prints them.
 - Fix: moved the `sp-display` fake's tests to the end of the file so newer Clippy no longer fails CI (`items_after_test_module`).
 - M2: ADR 0004 records that local capture is drawn natively with `wgpu` (spike passed, about 48 ms laptop to monitor on Intel HD 630). WebRTC stays for M5 remote.

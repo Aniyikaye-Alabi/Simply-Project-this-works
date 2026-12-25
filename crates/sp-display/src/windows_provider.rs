@@ -209,6 +209,16 @@ impl DisplayArranger for WindowsDisplayProvider {
     }
 }
 
+/// The Windows handle of the screen with this id, as a number, if it is connected now.
+/// Used to capture a picture of that screen. A screen that cannot be read is skipped.
+#[must_use]
+pub fn monitor_handle(id: &DisplayId) -> Option<isize> {
+    monitors()
+        .ok()?
+        .into_iter()
+        .find(|&handle| describe(handle).is_some_and(|display| &display.id == id))
+}
+
 /// Keep a window out of Alt+Tab and off the taskbar (OUT-4). A stale handle does nothing.
 pub fn hide_from_window_switcher(hwnd: isize) {
     let window = HWND(hwnd as *mut c_void);
