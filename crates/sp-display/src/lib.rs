@@ -11,19 +11,29 @@ mod convert;
 mod display;
 mod events;
 pub mod fake;
+pub mod live;
 mod provider;
 mod session;
 mod target;
+#[cfg(windows)]
+mod wgpu_live;
 #[cfg(windows)]
 mod windows_provider;
 
 pub use arrange::DisplayArranger;
 pub use display::{identify_numbers, Display, DisplayId};
 pub use events::{diff, DisplayEvent};
+pub use live::{
+    letterbox, FrameSink, LiveFrame, LiveOutputRenderer, LiveSource, LiveStream, LiveSurface,
+};
 pub use provider::DisplayProvider;
 pub use session::{Frame, OutputRenderer, OutputSession, SessionStatus};
 pub use target::{
     check_live, preselect, selected_screen, LiveCheck, OutputTarget, Preselection, TargetChange,
 };
 #[cfg(windows)]
-pub use windows_provider::{hide_from_window_switcher, monitor_handle, WindowsDisplayProvider};
+pub use wgpu_live::WgpuSurface;
+#[cfg(windows)]
+pub use windows_provider::{
+    hide_from_window_switcher, monitor_handle, protect_output_window, WindowsDisplayProvider,
+};

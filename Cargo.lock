@@ -4016,8 +4016,11 @@ dependencies = [
 name = "sp-display"
 version = "0.0.0"
 dependencies = [
+ "pollster",
  "sp-core",
+ "wgpu",
  "windows 0.62.2",
+ "winit",
 ]
 
 [[package]]

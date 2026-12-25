@@ -19,8 +19,8 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetWindowLongPtrW, SetWindowLongPtrW, GWL_EXSTYLE, SW_SHOWNORMAL, WS_EX_APPWINDOW,
-    WS_EX_TOOLWINDOW,
+    GetWindowLongPtrW, SetWindowDisplayAffinity, SetWindowLongPtrW, GWL_EXSTYLE, SW_SHOWNORMAL,
+    WDA_EXCLUDEFROMCAPTURE, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
 };
 
 use crate::arrange::{extend_result, DisplayArranger};
@@ -230,6 +230,22 @@ pub fn hide_from_window_switcher(hwnd: isize) {
     let _ = unsafe { SetWindowLongPtrW(window, GWL_EXSTYLE, (style | tool) & !app) };
 }
 
+/// Make a window safe to use as the audience screen: out of Alt+Tab and the taskbar,
+/// never taking keyboard focus, and invisible to screen capture so it can never show
+/// itself inside itself (CAP-3, OUT-4). Returns true if capture exclusion took effect
+/// (it needs Windows 10 version 2004 or later). A stale handle does nothing.
+pub fn protect_output_window(hwnd: isize) -> bool {
+    let window = HWND(hwnd as *mut c_void);
+    // SAFETY: reading the style of an invalid handle returns 0 and changes nothing.
+    let style = unsafe { GetWindowLongPtrW(window, GWL_EXSTYLE) };
+    let add = isize::try_from(WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0).unwrap_or(0);
+    let app = isize::try_from(WS_EX_APPWINDOW.0).unwrap_or(0);
+    // SAFETY: only changes style bits; an invalid handle makes the call fail harmlessly.
+    let _ = unsafe { SetWindowLongPtrW(window, GWL_EXSTYLE, (style | add) & !app) };
+    // SAFETY: a plain flag on a window handle; failure is reported as an error value.
+    unsafe { SetWindowDisplayAffinity(window, WDA_EXCLUDEFROMCAPTURE) }.is_ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -252,6 +268,11 @@ mod tests {
         }
         // At most one screen is the main one.
         assert!(displays.iter().filter(|d| d.is_primary).count() <= 1);
+    }
+
+    #[test]
+    fn cap_3_protecting_a_bad_window_handle_is_harmless_and_reports_false() {
+        assert!(!protect_output_window(0x1));
     }
 
     #[test]

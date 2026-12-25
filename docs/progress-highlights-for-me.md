@@ -134,6 +134,8 @@ A short, dated log of everything done on SimplyProject, newest at the bottom. Ea
 
 **58. Closed window shows at once (25 Dec 2026).** You found that a visible window row only turned Not available after you switched its eye off. The app already knew; the screen just was not asking. The list now re-checks every second while it holds a window or screen, so closing or minimising shows within about a second. Two new tests cover it.
 
+**59. Live windows on the projector (25 Dec 2026).** A window or screen you added now appears on the projector when its eye is on and it is first in line. It is drawn by a second, native layer over the output window. Switching to and from pictures is meant to be flash-free, and both output windows are hidden from screen capture. Needs your second monitor to confirm.
+
 ## Open items
 
 - Theme switch inside the real app window needs a quick manual check (run `npm run tauri dev` from `app/ui`).

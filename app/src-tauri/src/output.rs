@@ -7,14 +7,15 @@ use std::time::Duration;
 use serde::Serialize;
 use sp_core::UserError;
 use sp_display::{
-    hide_from_window_switcher, identify_numbers, selected_screen, Display, DisplayArranger,
-    DisplayId, DisplayProvider, Frame, OutputRenderer, OutputSession, SessionStatus,
-    WindowsDisplayProvider,
+    identify_numbers, protect_output_window, selected_screen, Display, DisplayArranger, DisplayId,
+    DisplayProvider, Frame, LiveOutputRenderer, OutputRenderer, OutputSession, SessionStatus,
+    WgpuSurface, WindowsDisplayProvider,
 };
 use tauri::{
     AppHandle, Emitter, Manager, PhysicalPosition, State, WebviewUrl, WebviewWindowBuilder,
 };
 
+use crate::capture::CaptureLiveSource;
 use crate::show_list::{ErrorView, ShowListView};
 use crate::AppState;
 
@@ -41,6 +42,12 @@ impl From<&Frame> for FrameView {
             Frame::Image(path) => Self {
                 kind: "image",
                 path: Some(path.to_string_lossy().into_owned()),
+            },
+            // Live windows are drawn by the native surface, never by this page. If one
+            // ever reaches it, the page shows standby.
+            Frame::Live(_) => Self {
+                kind: "standby",
+                path: None,
             },
         }
     }
@@ -81,6 +88,9 @@ pub struct OutputStatusView {
 #[derive(Default)]
 pub struct OutputState {
     session: Mutex<OutputSession>,
+    /// Draws the output. Made on first use, because it needs the app handle. Always
+    /// locked after `session`.
+    renderer: Mutex<Option<AppRenderer>>,
     /// The screen the user picked, if any.
     picked: Mutex<Option<DisplayId>>,
 }
@@ -103,13 +113,38 @@ fn window_failed() -> UserError {
     )
 }
 
-/// Draws the output in its own window.
-struct WindowRenderer<'a>(&'a AppHandle);
+/// Draws the output: pictures and standby in a web window, live windows on a native
+/// surface on top of it (ADR 0004).
+type AppRenderer = LiveOutputRenderer<WindowRenderer, CaptureLiveSource, WgpuSurface>;
 
-impl OutputRenderer for WindowRenderer<'_> {
+/// Run `work` with the session and the renderer, both locked, in that order.
+fn with_output<R>(
+    app: &AppHandle,
+    work: impl FnOnce(&mut OutputSession, &mut AppRenderer) -> R,
+) -> R {
+    let state = app.state::<OutputState>();
+    let mut session = state.session();
+    let mut slot = state
+        .renderer
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    let renderer = slot.get_or_insert_with(|| {
+        LiveOutputRenderer::new(
+            WindowRenderer(app.clone()),
+            CaptureLiveSource::new(app.clone()),
+            WgpuSurface::new(),
+        )
+    });
+    work(&mut session, renderer)
+}
+
+/// Draws pictures and standby in the output web window.
+struct WindowRenderer(AppHandle);
+
+impl OutputRenderer for WindowRenderer {
     fn open(&mut self, display: &Display) -> Result<(), UserError> {
         let window =
-            WebviewWindowBuilder::new(self.0, LABEL, WebviewUrl::App("output.html".into()))
+            WebviewWindowBuilder::new(&self.0, LABEL, WebviewUrl::App("output.html".into()))
                 .title("SimplyProject output")
                 .visible(false)
                 .decorations(false)
@@ -126,8 +161,9 @@ impl OutputRenderer for WindowRenderer<'_> {
             .and_then(|()| window.set_fullscreen(true))
             .and_then(|()| window.show())
             .map_err(|_| window_failed())?;
+        // Out of Alt+Tab, never focused, and invisible to screen capture (CAP-3, OUT-4).
         if let Ok(handle) = window.hwnd() {
-            hide_from_window_switcher(handle.0 as isize);
+            protect_output_window(handle.0 as isize);
         }
         Ok(())
     }
@@ -148,13 +184,18 @@ impl OutputRenderer for WindowRenderer<'_> {
 
 /// The resolver's answer, as a frame. No item on means standby, never a desktop.
 ///
-/// A window or screen is not drawn on the projector yet (the next step, ADR 0004), so
-/// it shows standby, never a wrong picture.
+/// A captured window or screen is drawn live by the native surface (ADR 0004).
 fn frame_for(view: &ShowListView) -> Frame {
     view.rows
         .iter()
-        .find(|row| Some(row.id) == view.on_screen && row.kind == "image")
-        .map_or(Frame::Standby, |row| Frame::Image(row.path.clone().into()))
+        .find(|row| Some(row.id) == view.on_screen)
+        .map_or(Frame::Standby, |row| {
+            if row.kind == "capture" {
+                Frame::Live(row.source.clone())
+            } else {
+                Frame::Image(row.path.clone().into())
+            }
+        })
 }
 
 fn current_frame(app: &AppHandle) -> Frame {
@@ -181,22 +222,22 @@ pub fn output_screen(app: &AppHandle) -> Option<DisplayId> {
 
 /// Apply the current screens and list to the output. Does nothing when off.
 pub fn refresh(app: &AppHandle) {
-    let state = app.state::<OutputState>();
-    let mut session = state.session();
-    if session.status() == SessionStatus::Off {
-        return;
-    }
-    let provider = provider(app);
-    let Ok(displays) = provider.displays() else {
-        return;
-    };
-    // A failure is retried on the next tick.
-    let _ = session.sync(
-        provider.control_window_display().as_ref(),
-        &displays,
-        &current_frame(app),
-        &mut WindowRenderer(app),
-    );
+    with_output(app, |session, renderer| {
+        if session.status() == SessionStatus::Off {
+            return;
+        }
+        let provider = provider(app);
+        let Ok(displays) = provider.displays() else {
+            return;
+        };
+        // A failure is retried on the next tick.
+        let _ = session.sync(
+            provider.control_window_display().as_ref(),
+            &displays,
+            &current_frame(app),
+            renderer,
+        );
+    });
 }
 
 /// Watch for unplugged screens and deleted files (OUT-5, SL-6).
@@ -283,16 +324,18 @@ pub async fn output_choose(
             .into());
         }
         let frame = current_frame(&app);
-        let mut session = state.session();
-        if session.status() != SessionStatus::Off {
+        with_output(&app, |session, renderer| {
+            if session.status() == SessionStatus::Off {
+                return Ok(());
+            }
             session.start(
                 &id,
                 provider.control_window_display().as_ref(),
                 &displays,
                 &frame,
-                &mut WindowRenderer(&app),
-            )?;
-        }
+                renderer,
+            )
+        })?;
         *state.picked() = Some(id);
     }
     status_view(&app)
@@ -392,24 +435,24 @@ pub async fn output_start(
         let Some(id) = selected_screen(picked.as_ref(), &displays) else {
             return Err(no_projector().into());
         };
-        state.session().start(
-            &id,
-            provider.control_window_display().as_ref(),
-            &displays,
-            &current_frame(&app),
-            &mut WindowRenderer(&app),
-        )?;
+        let frame = current_frame(&app);
+        with_output(&app, |session, renderer| {
+            session.start(
+                &id,
+                provider.control_window_display().as_ref(),
+                &displays,
+                &frame,
+                renderer,
+            )
+        })?;
     }
     status_view(&app)
 }
 
 /// Stop showing.
 #[tauri::command]
-pub async fn output_stop(
-    app: AppHandle,
-    state: State<'_, OutputState>,
-) -> Result<OutputStatusView, ErrorView> {
-    state.session().stop(&mut WindowRenderer(&app));
+pub async fn output_stop(app: AppHandle) -> Result<OutputStatusView, ErrorView> {
+    with_output(&app, |session, renderer| session.stop(renderer));
     status_view(&app)
 }
 

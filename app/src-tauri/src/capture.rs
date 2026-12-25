@@ -8,11 +8,14 @@ use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use serde::Serialize;
 use sp_capture::{
-    check_pickable, group, Candidate, CaptureProvider, Excluded, SourceId, Thumbnailer,
-    WindowsCaptureProvider, WindowsThumbnailer,
+    check_pickable, group, start_stream, Candidate, CaptureProvider, Excluded, SourceId,
+    StreamHandle, Thumbnailer, WindowsCaptureProvider, WindowsThumbnailer,
 };
 use sp_core::UserError;
-use sp_display::{monitor_handle, DisplayId, DisplayProvider, WindowsDisplayProvider};
+use sp_display::{
+    monitor_handle, DisplayId, DisplayProvider, FrameSink, LiveFrame, LiveSource, LiveStream,
+    WindowsDisplayProvider,
+};
 use tauri::{AppHandle, Manager, State};
 
 use crate::output;
@@ -178,6 +181,49 @@ fn excluded_now(app: &AppHandle) -> Excluded {
         }
     }
     excluded
+}
+
+/// Starts live pictures of a window or screen for the output (CAP-2). It checks again
+/// that the thing is not the audience screen or one of our own windows (CAP-3), so a
+/// screen added earlier and later chosen as the output can never mirror itself.
+pub struct CaptureLiveSource {
+    app: AppHandle,
+}
+
+impl CaptureLiveSource {
+    pub fn new(app: AppHandle) -> Self {
+        Self { app }
+    }
+}
+
+/// Keeps a capture running; dropping it stops the capture.
+struct RunningStream(Option<StreamHandle>);
+
+impl LiveStream for RunningStream {}
+
+impl Drop for RunningStream {
+    fn drop(&mut self) {
+        drop(self.0.take());
+    }
+}
+
+impl LiveSource for CaptureLiveSource {
+    fn start(&self, source: &str, sink: FrameSink) -> Result<Box<dyn LiveStream>, UserError> {
+        let id = parse_id(source).ok_or_else(gone)?;
+        check_pickable(&id, &excluded_now(&self.app))?;
+        let handle = start_stream(
+            &id,
+            &|path| monitor_handle(&DisplayId(path.to_owned())),
+            std::sync::Arc::new(move |width, height, bgra| {
+                sink(LiveFrame {
+                    width,
+                    height,
+                    bgra,
+                });
+            }),
+        )?;
+        Ok(Box::new(RunningStream(Some(handle))))
+    }
 }
 
 /// Run slow Windows work off the async threads, turning a crash into a plain error.
