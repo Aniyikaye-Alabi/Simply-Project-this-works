@@ -76,7 +76,7 @@ fn kind_for_extension(extension: &str) -> Option<ImageKind> {
 }
 
 /// Windows reserved device names, with or without an extension (`CON`, `nul.png`).
-fn is_reserved_name(file_name: &str) -> bool {
+pub(crate) fn is_reserved_name(file_name: &str) -> bool {
     let stem = file_name.split('.').next().unwrap_or_default();
     let upper = stem.trim_end().to_ascii_uppercase();
     matches!(upper.as_str(), "CON" | "PRN" | "AUX" | "NUL")
@@ -88,12 +88,12 @@ fn is_reserved_name(file_name: &str) -> bool {
 }
 
 /// Windows device-namespace paths (`\\.\`, `\\?\`) can point at devices, not files.
-fn is_device_path(path: &Path) -> bool {
+pub(crate) fn is_device_path(path: &Path) -> bool {
     let text = path.to_string_lossy();
     text.starts_with(r"\\.\") || text.starts_with(r"\\?\") || text.starts_with("//./")
 }
 
-fn read_header(path: &Path) -> std::io::Result<Vec<u8>> {
+pub(crate) fn read_header(path: &Path) -> std::io::Result<Vec<u8>> {
     let mut header = Vec::with_capacity(HEADER_BYTES);
     File::open(path)?
         .take(HEADER_BYTES as u64)
@@ -101,7 +101,7 @@ fn read_header(path: &Path) -> std::io::Result<Vec<u8>> {
     Ok(header)
 }
 
-fn cannot_use(name: &str, why: &str, fix: &str, code: &'static str) -> UserError {
+pub(crate) fn cannot_use(name: &str, why: &str, fix: &str, code: &'static str) -> UserError {
     UserError::new(code, format!("We can't use \"{name}\". {why}"), fix)
 }
 
