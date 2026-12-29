@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { OutputApi, OutputStatus } from "../api/outputApi";
 import { OutputBar } from "../components/OutputBar";
 import en from "../i18n/en.json";
@@ -116,5 +116,74 @@ describe("output page (OUT-4)", () => {
     draw({ kind: "image", path: "a.png" });
     draw({ kind: "standby", path: null });
     expect(root.childElementCount).toBe(0);
+  });
+});
+
+describe("videos on the output page (SL-8)", () => {
+  function setupVideos() {
+    const calls: string[] = [];
+    const made: HTMLVideoElement[] = [];
+    const proto = HTMLMediaElement.prototype;
+    proto.play = function (this: HTMLMediaElement) {
+      calls.push(`play ${this.getAttribute("src")}`);
+      return Promise.resolve();
+    };
+    proto.pause = function (this: HTMLMediaElement) {
+      calls.push(`pause ${this.getAttribute("src")}`);
+    };
+    proto.load = () => undefined;
+    const real = document.createElement.bind(document);
+    vi.spyOn(document, "createElement").mockImplementation((tag: string, options?: ElementCreationOptions) => {
+      const element = real(tag, options);
+      if (tag === "video") made.push(element as HTMLVideoElement);
+      return element;
+    });
+    const root = real("div");
+    const draw = createDrawer(root, (p) => p);
+    return { calls, made, root, draw };
+  }
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it("sl_8_a_video_plays_only_once_its_first_picture_is_ready", () => {
+    const { calls, made, root, draw } = setupVideos();
+    draw({ kind: "video", path: "a.mp4" });
+    expect(calls).toEqual([]);
+    expect(root.childElementCount).toBe(0);
+    made[0]?.dispatchEvent(new Event("loadeddata"));
+    expect(root.querySelector("video")).toBe(made[0]);
+    expect(calls).toEqual(["play a.mp4"]);
+  });
+
+  it("sl_8_a_video_pauses_when_covered_and_resumes_the_same_one_without_reloading", () => {
+    const { calls, made, root, draw } = setupVideos();
+    draw({ kind: "video", path: "a.mp4" });
+    made[0]?.dispatchEvent(new Event("loadeddata"));
+    Object.defineProperty(made[0], "readyState", { value: 4 });
+    draw({ kind: "standby", path: null });
+    expect(calls).toEqual(["play a.mp4", "pause a.mp4"]);
+    expect(root.childElementCount).toBe(0);
+    draw({ kind: "video", path: "a.mp4" });
+    expect(made).toHaveLength(1);
+    expect(root.querySelector("video")).toBe(made[0]);
+    expect(calls).toEqual(["play a.mp4", "pause a.mp4", "play a.mp4"]);
+  });
+
+  it("sl_8_a_video_that_cannot_play_leaves_the_screen_black", () => {
+    const { calls, made, root, draw } = setupVideos();
+    draw({ kind: "video", path: "bad.mkv" });
+    made[0]?.dispatchEvent(new Event("error"));
+    expect(root.childElementCount).toBe(0);
+    expect(calls.filter((c) => c.startsWith("play"))).toEqual([]);
+  });
+
+  it("sl_8_only_the_newest_video_shows_when_two_are_asked_for_quickly", () => {
+    const { made, root, draw } = setupVideos();
+    draw({ kind: "video", path: "a.mp4" });
+    draw({ kind: "video", path: "b.mp4" });
+    made[0]?.dispatchEvent(new Event("loadeddata"));
+    expect(root.childElementCount).toBe(0);
+    made[1]?.dispatchEvent(new Event("loadeddata"));
+    expect(root.querySelector("video")).toBe(made[1]);
   });
 });

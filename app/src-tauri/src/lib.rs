@@ -153,6 +153,14 @@ async fn show_list_remove(
 /// Starts the app. A start-up failure is reported and the process exits cleanly,
 /// because panics must never reach the user (AGENTS.md section 4.2).
 pub fn run() {
+    // The output page starts videos by itself, with sound, with nobody clicking on it.
+    // Windows would otherwise hold them back until someone touches that window (SL-8).
+    if std::env::var_os("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS").is_none() {
+        std::env::set_var(
+            "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS",
+            "--autoplay-policy=no-user-gesture-required",
+        );
+    }
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState::default())
