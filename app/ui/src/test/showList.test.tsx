@@ -189,3 +189,12 @@ describe("reorder (SL-4)", () => {
     expect(handle).toHaveAttribute("aria-roledescription");
   });
 });
+
+describe("videos (SL-2, SL-8)", () => {
+  it("sl_8_a_video_row_shows_its_name_and_never_breaks_without_a_picture", async () => {
+    setup([row(1, "talk.mp4", { kind: "video", path: "C:\\clips\\talk.mp4" })]);
+    expect(await screen.findByText("talk.mp4")).toBeInTheDocument();
+    expect(within(rowAt(0)).getByText(en["row.thumbMissing"])).toBeInTheDocument();
+    expect(eyeFor("talk.mp4", false)).toBeEnabled();
+  });
+});

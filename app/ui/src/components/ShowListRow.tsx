@@ -58,6 +58,14 @@ export function ShowListRow({ row, onToggleEye, onRemove, capture = null }: Prop
             live={row.state === "ready" && !row.minimised}
             className="h-full w-full object-cover"
           />
+        ) : row.kind === "video" && src ? (
+          <video
+            src={`${src}#t=0.1`}
+            aria-label={t("row.videoAlt", { name: row.name })}
+            preload="metadata"
+            muted
+            className="h-full w-full object-cover"
+          />
         ) : src && !thumbFailed ? (
           <img
             src={src}

@@ -12,7 +12,7 @@ use sp_capture::{row_effect, CaptureProvider, SourceId};
 use sp_core::{
     badges, resolve, Badge, Controls, CueStack, Item, ItemId, ItemState, Program, UserError,
 };
-use sp_media::validate_image;
+use sp_media::{validate_image, validate_video, VIDEO_EXTENSIONS};
 
 /// Most items one show list holds. Keeps memory and the UI bounded.
 pub const MAX_ITEMS: usize = 500;
@@ -27,6 +27,8 @@ pub struct ShowList {
     paths: HashMap<ItemId, PathBuf>,
     /// Items that are a window or screen, by what they capture (CAP-1).
     captures: HashMap<ItemId, SourceId>,
+    /// Items that are videos (SL-8).
+    videos: HashSet<ItemId>,
     /// Captured windows that are minimised right now (CAP-4).
     minimised: HashSet<ItemId>,
     next_id: u64,
@@ -49,7 +51,7 @@ pub struct RowView {
     /// Where the file is, so the control window can draw a thumbnail and the preview.
     /// For display only. It is never logged.
     pub path: String,
-    /// `image` or `capture`.
+    /// `image`, `video` or `capture`.
     pub kind: &'static str,
     /// For a capture: the opaque screen or window id the picker uses. Empty for pictures.
     pub source: String,
@@ -119,6 +121,13 @@ fn badge_name(badge: Badge) -> &'static str {
     }
 }
 
+/// True when the file name ends in a video extension (SL-2).
+fn is_video_file(path: &std::path::Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| VIDEO_EXTENSIONS.contains(&e.to_ascii_lowercase().as_str()))
+}
+
 fn unknown_item() -> UserError {
     UserError::new(
         "item_not_found",
@@ -128,10 +137,10 @@ fn unknown_item() -> UserError {
 }
 
 impl ShowList {
-    /// Add picture files at the bottom of the list, with the eye off so nothing
+    /// Add picture and video files at the bottom of the list, with the eye off so nothing
     /// reaches the audience by accident (SL-1). Files that fail the checks are
     /// reported and skipped; the rest are still added.
-    pub fn add_images(&mut self, paths: &[PathBuf]) -> AddResult {
+    pub fn add_files(&mut self, paths: &[PathBuf]) -> AddResult {
         let mut errors: Vec<ErrorView> = Vec::new();
         if paths.len() > MAX_PATHS_PER_ADD {
             errors.push(
@@ -155,17 +164,25 @@ impl ShowList {
                 );
                 break;
             }
-            match validate_image(path) {
-                Ok(info) => {
+            let checked = if is_video_file(path) {
+                validate_video(path).map(|info| (info.name, info.path, true))
+            } else {
+                validate_image(path).map(|info| (info.name, info.path, false))
+            };
+            match checked {
+                Ok((name, resolved, video)) => {
                     let id = ItemId(self.next_id);
                     self.next_id = self.next_id.saturating_add(1);
                     self.stack.push(Item {
                         id,
-                        name: info.name,
+                        name,
                         visible: false,
                         state: ItemState::Ready,
                     });
-                    self.paths.insert(id, info.path);
+                    self.paths.insert(id, resolved);
+                    if video {
+                        self.videos.insert(id);
+                    }
                 }
                 Err(error) => errors.push(error.into()),
             }
@@ -213,6 +230,7 @@ impl ShowList {
         self.stack.remove(id).ok_or_else(unknown_item)?;
         self.paths.remove(&id);
         self.captures.remove(&id);
+        self.videos.remove(&id);
         self.minimised.remove(&id);
         Ok(())
     }
@@ -302,6 +320,8 @@ impl ShowList {
                     .unwrap_or_default(),
                 kind: if self.captures.contains_key(&item.id) {
                     "capture"
+                } else if self.videos.contains(&item.id) {
+                    "video"
                 } else {
                     "image"
                 },
@@ -338,11 +358,49 @@ pub(crate) mod tests {
         view.rows.iter().map(|r| r.name.as_str()).collect()
     }
 
+    fn mp4(dir: &Path, name: &str) -> PathBuf {
+        let path = dir.join(name);
+        fs::write(&path, b"\0\0\0\x20ftypisom\0\0\0\0").expect("write mp4");
+        path
+    }
+
+    #[test]
+    fn sl_8_videos_are_added_beside_pictures_with_the_eye_off() {
+        let dir = tempfile::tempdir().expect("dir");
+        let mut list = ShowList::default();
+        let result = list.add_files(&[png(dir.path(), "a.png"), mp4(dir.path(), "talk.mp4")]);
+        assert!(result.errors.is_empty());
+        let kinds: Vec<_> = result.view.rows.iter().map(|r| r.kind).collect();
+        assert_eq!(kinds, vec!["image", "video"]);
+        assert!(result.view.rows.iter().all(|r| !r.visible));
+        assert_eq!(result.view.on_screen, None);
+    }
+
+    #[test]
+    fn sl_8_a_fake_video_is_refused_and_the_rest_are_still_added() {
+        let dir = tempfile::tempdir().expect("dir");
+        let fake = dir.path().join("fake.mp4");
+        fs::write(&fake, b"MZ\x90\x00 not a video").expect("write");
+        let mut list = ShowList::default();
+        let result = list.add_files(&[fake, mp4(dir.path(), "real.mp4")]);
+        assert_eq!(names(&result.view), vec!["real.mp4"]);
+        assert_eq!(result.errors.len(), 1);
+        assert_eq!(result.errors[0].code, "file_not_a_video");
+    }
+
+    #[test]
+    fn sl_8_removing_a_video_forgets_it_was_a_video() {
+        let dir = tempfile::tempdir().expect("dir");
+        let mut list = ShowList::default();
+        let id = list.add_files(&[mp4(dir.path(), "a.mp4")]).view.rows[0].id;
+        list.remove(id).expect("remove");
+        assert!(list.videos.is_empty());
+    }
     #[test]
     fn sl_1_added_images_start_with_the_eye_off_and_nothing_on_screen() {
         let dir = tempfile::tempdir().expect("dir");
         let mut list = ShowList::default();
-        let result = list.add_images(&[png(dir.path(), "a.png"), png(dir.path(), "b.png")]);
+        let result = list.add_files(&[png(dir.path(), "a.png"), png(dir.path(), "b.png")]);
         assert!(result.errors.is_empty());
         assert_eq!(names(&result.view), vec!["a.png", "b.png"]);
         assert!(result
@@ -359,7 +417,7 @@ pub(crate) mod tests {
         let bad = dir.path().join("notes.txt");
         fs::write(&bad, "hi").expect("write");
         let mut list = ShowList::default();
-        let result = list.add_images(&[bad, png(dir.path(), "ok.png")]);
+        let result = list.add_files(&[bad, png(dir.path(), "ok.png")]);
         assert_eq!(names(&result.view), vec!["ok.png"]);
         assert_eq!(result.errors.len(), 1);
         assert_eq!(
@@ -373,7 +431,7 @@ pub(crate) mod tests {
         let dir = tempfile::tempdir().expect("dir");
         let mut list = ShowList::default();
         let view = list
-            .add_images(&[
+            .add_files(&[
                 png(dir.path(), "1.png"),
                 png(dir.path(), "2.png"),
                 png(dir.path(), "3.png"),
@@ -397,7 +455,7 @@ pub(crate) mod tests {
     fn a3_all_eyes_off_is_standby() {
         let dir = tempfile::tempdir().expect("dir");
         let mut list = ShowList::default();
-        let id = list.add_images(&[png(dir.path(), "a.png")]).view.rows[0].id;
+        let id = list.add_files(&[png(dir.path(), "a.png")]).view.rows[0].id;
         list.set_visible(id, true).expect("on");
         assert_eq!(list.view().on_screen, Some(id));
         list.set_visible(id, false).expect("off");
@@ -410,7 +468,7 @@ pub(crate) mod tests {
         let top = png(dir.path(), "top.png");
         let mut list = ShowList::default();
         let view = list
-            .add_images(&[top.clone(), png(dir.path(), "next.png")])
+            .add_files(&[top.clone(), png(dir.path(), "next.png")])
             .view;
         let (top_id, next_id) = (view.rows[0].id, view.rows[1].id);
         list.set_visible(top_id, true).expect("on");
@@ -433,7 +491,7 @@ pub(crate) mod tests {
     fn sl_4_remove_drops_the_row() {
         let dir = tempfile::tempdir().expect("dir");
         let mut list = ShowList::default();
-        let id = list.add_images(&[png(dir.path(), "a.png")]).view.rows[0].id;
+        let id = list.add_files(&[png(dir.path(), "a.png")]).view.rows[0].id;
         list.remove(id).expect("remove");
         assert!(list.view().rows.is_empty());
     }
@@ -456,9 +514,9 @@ pub(crate) mod tests {
     fn sl_1_ids_are_never_reused_after_a_remove() {
         let dir = tempfile::tempdir().expect("dir");
         let mut list = ShowList::default();
-        let first = list.add_images(&[png(dir.path(), "a.png")]).view.rows[0].id;
+        let first = list.add_files(&[png(dir.path(), "a.png")]).view.rows[0].id;
         list.remove(first).expect("remove");
-        let second = list.add_images(&[png(dir.path(), "b.png")]).view.rows[0].id;
+        let second = list.add_files(&[png(dir.path(), "b.png")]).view.rows[0].id;
         assert_ne!(first, second);
     }
 
@@ -468,7 +526,7 @@ pub(crate) mod tests {
         let file = png(dir.path(), "a.png");
         let mut list = ShowList::default();
         let many = vec![file; MAX_ITEMS + 3];
-        let result = list.add_images(&many);
+        let result = list.add_files(&many);
         assert_eq!(result.view.rows.len(), MAX_ITEMS);
         assert_eq!(result.errors.len(), 1);
         assert_eq!(result.errors.first().map(|e| e.code), Some("list_full"));
@@ -478,7 +536,7 @@ pub(crate) mod tests {
     fn ipc_view_serialises_with_camel_case_keys() {
         let dir = tempfile::tempdir().expect("dir");
         let mut list = ShowList::default();
-        let id = list.add_images(&[png(dir.path(), "a.png")]).view.rows[0].id;
+        let id = list.add_files(&[png(dir.path(), "a.png")]).view.rows[0].id;
         list.set_visible(id, true).expect("on");
         let json = serde_json::to_string(&list.view()).expect("json");
         assert!(json.contains("\"onScreen\":"), "{json}");
@@ -531,7 +589,7 @@ pub(crate) mod tests {
         fn a4_a_closed_window_becomes_unavailable_and_the_next_item_takes_over() {
             let dir = tempfile::tempdir().expect("dir");
             let mut list = ShowList::default();
-            list.add_images(&[png(dir.path(), "a.png")]);
+            list.add_files(&[png(dir.path(), "a.png")]);
             list.add_capture(SourceId::Window(1), "Call".to_owned())
                 .expect("add");
             let (picture, call) = (id_of(&list, "a.png"), id_of(&list, "Call"));

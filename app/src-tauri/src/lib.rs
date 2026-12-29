@@ -13,7 +13,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use output::OutputState;
 
 use show_list::{AddResult, ErrorView, ShowList, ShowListView};
-use sp_media::IMAGE_EXTENSIONS;
+use sp_media::{IMAGE_EXTENSIONS, VIDEO_EXTENSIONS};
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
@@ -53,6 +53,15 @@ async fn show_list_get(state: State<'_, AppState>) -> Result<ShowListView, Error
     Ok(list.view())
 }
 
+/// Every extension the Add button offers: pictures first, then videos.
+fn all_extensions() -> Vec<&'static str> {
+    IMAGE_EXTENSIONS
+        .iter()
+        .chain(VIDEO_EXTENSIONS.iter())
+        .copied()
+        .collect()
+}
+
 /// Add picture files that were dropped on the window. Paths come from the UI, so
 /// every one is checked in Rust.
 #[tauri::command]
@@ -62,7 +71,7 @@ async fn show_list_add(
     paths: Vec<String>,
 ) -> Result<AddResult, ErrorView> {
     let paths: Vec<PathBuf> = paths.into_iter().map(PathBuf::from).collect();
-    let result = state.list().add_images(&paths);
+    let result = state.list().add_files(&paths);
     allow_previews(&app, &result.view);
     output::refresh(&app);
     Ok(result)
@@ -78,14 +87,14 @@ async fn show_list_add_with_picker(
     let picked = app
         .dialog()
         .file()
-        .add_filter("Pictures", IMAGE_EXTENSIONS)
+        .add_filter("Pictures and videos", &all_extensions())
         .blocking_pick_files();
     let paths: Vec<PathBuf> = picked
         .unwrap_or_default()
         .into_iter()
         .filter_map(|file| file.into_path().ok())
         .collect();
-    let result = state.list().add_images(&paths);
+    let result = state.list().add_files(&paths);
     allow_previews(&app, &result.view);
     output::refresh(&app);
     Ok(result)

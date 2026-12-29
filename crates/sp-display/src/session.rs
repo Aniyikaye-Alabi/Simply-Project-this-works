@@ -17,6 +17,8 @@ pub enum Frame {
     Standby,
     /// A picture.
     Image(PathBuf),
+    /// A video file, played by the output page (PRD SL-8).
+    Video(PathBuf),
     /// A live window or screen, by the app's opaque id (PRD CAP-2).
     Live(String),
 }

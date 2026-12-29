@@ -28,6 +28,14 @@ export function PreviewPane({ capture = insideApp() ? tauriCaptureApi : null }: 
             alt={t("preview.alt", { name: current.name })}
             live={!current.minimised}
           />
+        ) : current?.kind === "video" && src ? (
+          <video
+            src={`${src}#t=0.1`}
+            aria-label={t("preview.alt", { name: current.name })}
+            preload="metadata"
+            muted
+            className="h-full w-full object-contain"
+          />
         ) : current && src && src !== failedSrc ? (
           <img
             src={src}

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2: videos can be added to the show list like pictures (SL-2, SL-8): the Add button and drag-and-drop accept MP4, MOV, WEBM and MKV, rows show the first picture, and the output page is told when a video is on. Playing comes next.
 - M2: video files are checked before they become items (SL-2, SL-8): MP4, M4V, MOV, WEBM, MKV by extension and header, 8 GB limit, same safe-name rules as pictures.
 - M2: live windows and screens are drawn on the projector (CAP-2, CAP-3): `LiveOutputRenderer` with a native `wgpu` surface over the output window, newest-frame-only, no flash on switching, output windows excluded from capture. `wgpu`, `winit`, `pollster` are now app dependencies (ADR 0004).
 - Fix: a captured window that is closed or minimised now shows on its row within about a second, without touching the eye (A4, CAP-4). The list re-reads itself while it holds any window or screen.

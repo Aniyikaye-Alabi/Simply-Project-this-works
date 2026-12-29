@@ -43,6 +43,10 @@ impl From<&Frame> for FrameView {
                 kind: "image",
                 path: Some(path.to_string_lossy().into_owned()),
             },
+            Frame::Video(path) => Self {
+                kind: "video",
+                path: Some(path.to_string_lossy().into_owned()),
+            },
             // Live windows are drawn by the native surface, never by this page. If one
             // ever reaches it, the page shows standby.
             Frame::Live(_) => Self {
@@ -192,6 +196,8 @@ fn frame_for(view: &ShowListView) -> Frame {
         .map_or(Frame::Standby, |row| {
             if row.kind == "capture" {
                 Frame::Live(row.source.clone())
+            } else if row.kind == "video" {
+                Frame::Video(row.path.clone().into())
             } else {
                 Frame::Image(row.path.clone().into())
             }
@@ -508,7 +514,7 @@ mod tests {
         let mut renderer = FakeOutputRenderer::new();
         let mut session = OutputSession::new();
         let ids: Vec<u64> = list
-            .add_images(&paths)
+            .add_files(&paths)
             .view
             .rows
             .iter()
@@ -578,6 +584,11 @@ mod tests {
         assert_eq!(
             (image.kind, image.path),
             ("image", Some("a.png".to_owned()))
+        );
+        let video = FrameView::from(&Frame::Video("a.mp4".into()));
+        assert_eq!(
+            (video.kind, video.path),
+            ("video", Some("a.mp4".to_owned()))
         );
     }
 }
