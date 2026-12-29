@@ -146,3 +146,4 @@ A short, dated log of everything done on SimplyProject, newest at the bottom. Ea
 - Replace the placeholder icon before release.
 - Dev-only npm warning: `minimatch` inside ESLint. It does not ship in the app, and the fix is a breaking ESLint change.
 - Disk: about 12 GB free.
+- To do (decide later): the mouse pointer. Today a live window shows the presenter's pointer, so a minimised window freezes it on the projector. Hiding it would hurt presenters who point things out in a drawing or design app. Options: a per-item "show pointer" choice, or hide it only while the window is minimised or paused. Needs a PRD decision (CAP-2, CAP-4).
