@@ -22,11 +22,11 @@ use winit::event::WindowEvent;
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
 use winit::platform::windows::EventLoopBuilderExtWindows;
 use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
-use winit::window::{Window, WindowId, WindowLevel};
+use winit::window::{Fullscreen, Window, WindowId, WindowLevel};
 
 use crate::display::Display;
 use crate::live::{letterbox, FrameSink, LiveFrame, LiveSurface};
-use crate::windows_provider::protect_output_window;
+use crate::windows_provider::{protect_output_window, raise_output_window};
 
 /// How long to wait for the window to appear before giving up.
 const OPEN_TIMEOUT: Duration = Duration::from_secs(5);
@@ -74,6 +74,8 @@ enum Command {
     Begin(u64),
     /// Hide and forget.
     Hide(u64),
+    /// Move to another display.
+    Place(i32, i32, u32, u32),
     /// End the thread.
     Close,
 }
@@ -113,7 +115,20 @@ impl WgpuSurface {
 
 impl LiveSurface for WgpuSurface {
     fn open(&mut self, display: &Display) -> Result<(), UserError> {
-        self.close();
+        if let Some(runtime) = &self.runtime {
+            let generation = runtime.shared.generation.fetch_add(1, Ordering::SeqCst) + 1;
+            *runtime.shared.slot() = None;
+            let placed = runtime
+                .proxy
+                .send_event(Command::Place(
+                    display.x,
+                    display.y,
+                    display.width,
+                    display.height,
+                ))
+                .and_then(|()| runtime.proxy.send_event(Command::Hide(generation)));
+            return placed.map_err(|_| failed());
+        }
         let shared = Arc::new(Shared::default());
         let (proxy_tx, proxy_rx) = mpsc::channel();
         let (window_tx, window_rx) = mpsc::channel();
@@ -190,6 +205,15 @@ impl LiveSurface for WgpuSurface {
     }
 
     fn close(&mut self) {
+        // Keep the thread: it cannot be recreated. Hiding is all that "closed" needs.
+        self.hide();
+    }
+}
+
+impl WgpuSurface {
+    /// End the window thread for good. Only when the surface is dropped: Windows allows
+    /// one event loop per process, so it cannot be started again.
+    fn shutdown(&mut self) {
         if let Some(runtime) = self.runtime.take() {
             let _ = runtime.proxy.send_event(Command::Close);
             let _ = runtime.thread.join();
@@ -199,7 +223,7 @@ impl LiveSurface for WgpuSurface {
 
 impl Drop for WgpuSurface {
     fn drop(&mut self) {
-        self.close();
+        self.shutdown();
     }
 }
 
@@ -494,6 +518,14 @@ impl App {
         if self.visible != visible {
             if let Some(gfx) = &self.gfx {
                 gfx.window.set_visible(visible);
+                if visible {
+                    // Above the output window, which is also always on top.
+                    if let Ok(handle) = gfx.window.window_handle() {
+                        if let RawWindowHandle::Win32(win32) = handle.as_raw() {
+                            raise_output_window(win32.hwnd.get());
+                        }
+                    }
+                }
             }
             self.visible = visible;
         }
@@ -510,6 +542,7 @@ impl App {
     }
 
     fn take_newest(&mut self) {
+        // (debug) frame sizes are logged below
         self.shared.wake_pending.store(false, Ordering::SeqCst);
         let taken = self.shared.slot().take();
         let Some((generation, frame)) = taken else {
@@ -536,7 +569,13 @@ impl ApplicationHandler<Command> for App {
             return;
         }
         let (x, y, width, height) = self.area;
+        // Fill exactly the chosen display, whatever its scaling: borderless fullscreen on
+        // the monitor that sits at the display's position.
+        let monitor = event_loop
+            .available_monitors()
+            .find(|m| m.position() == PhysicalPosition::new(x, y));
         let attributes = Window::default_attributes()
+            .with_fullscreen(monitor.map(|m| Fullscreen::Borderless(Some(m))))
             .with_title("SimplyProject live output")
             .with_decorations(false)
             .with_resizable(false)
@@ -574,6 +613,16 @@ impl ApplicationHandler<Command> for App {
             Command::Wake => self.take_newest(),
             Command::Begin(generation) => self.start_generation(generation),
             Command::Hide(generation) => self.start_generation(generation),
+            Command::Place(x, y, width, height) => {
+                self.area = (x, y, width, height);
+                if let Some(gfx) = &self.gfx {
+                    let monitor = event_loop
+                        .available_monitors()
+                        .find(|m| m.position() == PhysicalPosition::new(x, y));
+                    gfx.window
+                        .set_fullscreen(monitor.map(|m| Fullscreen::Borderless(Some(m))));
+                }
+            }
             Command::Close => event_loop.exit(),
         }
     }

@@ -19,7 +19,8 @@ use windows::Win32::Graphics::Gdi::{
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    GetWindowLongPtrW, SetWindowDisplayAffinity, SetWindowLongPtrW, GWL_EXSTYLE, SW_SHOWNORMAL,
+    GetWindowLongPtrW, SetWindowDisplayAffinity, SetWindowLongPtrW, SetWindowPos, GWL_EXSTYLE,
+    HWND_TOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SW_SHOWNORMAL,
     WDA_EXCLUDEFROMCAPTURE, WS_EX_APPWINDOW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
 };
 
@@ -244,6 +245,25 @@ pub fn protect_output_window(hwnd: isize) -> bool {
     let _ = unsafe { SetWindowLongPtrW(window, GWL_EXSTYLE, (style | add) & !app) };
     // SAFETY: a plain flag on a window handle; failure is reported as an error value.
     unsafe { SetWindowDisplayAffinity(window, WDA_EXCLUDEFROMCAPTURE) }.is_ok()
+}
+
+/// Show a window and put it above every other always-on-top window, without taking
+/// keyboard focus. A stale handle does nothing.
+pub fn raise_output_window(hwnd: isize) {
+    let window = HWND(hwnd as *mut c_void);
+    // SAFETY: moves a window in the stacking order only; an invalid handle makes the call
+    // fail harmlessly.
+    let _ = unsafe {
+        SetWindowPos(
+            window,
+            Some(HWND_TOPMOST),
+            0,
+            0,
+            0,
+            0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
+        )
+    };
 }
 
 #[cfg(test)]

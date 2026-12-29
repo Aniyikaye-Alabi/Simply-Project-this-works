@@ -120,7 +120,8 @@ impl<I: OutputRenderer, S: LiveSource, L: LiveSurface> OutputRenderer
     fn open(&mut self, display: &Display) -> Result<(), UserError> {
         self.inner.open(display)?;
         // The surface is a bonus: if it fails, pictures and standby still work.
-        self.surface_ready = self.surface.open(display).is_ok();
+        let opened = self.surface.open(display);
+        self.surface_ready = opened.is_ok();
         Ok(())
     }
 

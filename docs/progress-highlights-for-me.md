@@ -136,6 +136,8 @@ A short, dated log of everything done on SimplyProject, newest at the bottom. Ea
 
 **59. Live windows on the projector (25 Dec 2026).** A window or screen you added now appears on the projector when its eye is on and it is first in line. It is drawn by a second, native layer over the output window. Switching to and from pictures is meant to be flash-free, and both output windows are hidden from screen capture. Needs your second monitor to confirm.
 
+**60. Live window fixes (29 Dec 2026).** The live window now fills the whole second monitor. Stopping and starting again no longer loses it: the live layer is kept and only hidden, because Windows allows one window loop per app run. A minimised window keeps its last picture, as planned.
+
 ## Open items
 
 - Theme switch inside the real app window needs a quick manual check (run `npm run tauri dev` from `app/ui`).
