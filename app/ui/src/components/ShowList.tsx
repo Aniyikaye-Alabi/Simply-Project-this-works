@@ -72,6 +72,8 @@ export function ShowList({
   const setVisible = useShowList((s) => s.setVisible);
   const commitMove = useShowList((s) => s.commitMove);
   const remove = useShowList((s) => s.remove);
+  const setVideo = useShowList((s) => s.setVideo);
+  const skipVideo = useShowList((s) => s.skipVideo);
   const poll = useShowList((s) => s.poll);
   const hasCaptures = useShowList((s) => s.view?.rows.some((r) => r.kind === "capture") ?? false);
 
@@ -175,6 +177,8 @@ export function ShowList({
                     capture={capture}
                     onToggleEye={() => void setVisible(row.id, !row.visible)}
                     onRemove={() => void remove(row.id)}
+                    onVideo={(patch) => void setVideo(row.id, patch)}
+                    onSkip={(seconds) => void skipVideo(row.id, seconds)}
                   />
                 ))}
               </ul>

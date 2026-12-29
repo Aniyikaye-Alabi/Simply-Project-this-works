@@ -10,6 +10,7 @@ async function start() {
     updated = true;
     draw(event.payload);
   });
+  await listen<number>("video_skip", (event) => draw.skip(event.payload));
   const first = await invoke<Frame>("output_frame");
   // A pushed frame is newer than the one asked for.
   if (!updated) draw(first);

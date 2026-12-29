@@ -39,7 +39,7 @@ export function createFakeApi(initial: RowView[] = []) {
 
   const addNames = (names: string[]): AddResult => {
     for (const name of names) {
-      rows.push({ id: nextId++, name, visible: false, state: "ready", badge: "none", path: `C:\\pics\\${name}`, kind: "image", source: "", minimised: false });
+      rows.push({ id: nextId++, name, visible: false, state: "ready", badge: "none", path: `C:\\pics\\${name}`, kind: "image", source: "", minimised: false, playback: null });
     }
     return { view: view(), errors: [] };
   };
@@ -80,6 +80,15 @@ export function createFakeApi(initial: RowView[] = []) {
       rows = rows.filter((r) => r.id !== id);
       return view();
     },
+    async setVideo(id, patch) {
+      calls.push(`setVideo:${id}:${JSON.stringify(patch)}`);
+      maybeFail();
+      rows = rows.map((r) => (r.id === id && r.playback ? { ...r, playback: { ...r.playback, ...patch } } : r));
+      return view();
+    },
+    async skipVideo(id, seconds) {
+      calls.push(`skipVideo:${id}:${seconds}`);
+    },
   };
 
   return {
@@ -102,6 +111,7 @@ export function row(id: number, name: string, extra: Partial<RowView> = {}): Row
     kind: "image",
     source: "",
     minimised: false,
+    playback: null,
     ...extra,
   };
 }

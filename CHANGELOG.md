@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- M2: video rows have play/pause, jump back and forward 10 seconds, repeat, mute and volume (SL-8). The settings are kept per video and reach the projector at once.
 - M2: videos play on the projector with sound (SL-8): they start when they become the on-screen item, pause instead of restarting when covered, and a video that cannot play leaves black. The page security policy now allows media files, which video thumbnails and playback need.
 - M2: videos can be added to the show list like pictures (SL-2, SL-8): the Add button and drag-and-drop accept MP4, MOV, WEBM and MKV, rows show the first picture, and the output page is told when a video is on. Playing comes next.
 - M2: video files are checked before they become items (SL-2, SL-8): MP4, M4V, MOV, WEBM, MKV by extension and header, 8 GB limit, same safe-name rules as pictures.

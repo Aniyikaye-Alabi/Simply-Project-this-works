@@ -3,21 +3,26 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import type { CaptureApi } from "../api/captureApi";
 import { fileSrc } from "../api/showListApi";
-import type { RowView } from "../api/types";
+import type { PlaybackPatch, RowView } from "../api/types";
 import { t } from "../i18n";
 import { CapturePicture } from "./CapturePicture";
 import { EyeButton } from "./EyeButton";
 import { StatusBadge } from "./StatusBadge";
+import { VideoControls } from "./VideoControls";
 
 interface Props {
   row: RowView;
   onToggleEye: () => void;
   onRemove: () => void;
+  /** Pause, loop, mute or change the volume of a video row. */
+  onVideo?: (patch: PlaybackPatch) => void;
+  /** Jump a video forward or back, in seconds. */
+  onSkip?: (seconds: number) => void;
   /** Draws a captured window's picture. `null` outside the app. */
   capture?: CaptureApi | null;
 }
 
-export function ShowListRow({ row, onToggleEye, onRemove, capture = null }: Props) {
+export function ShowListRow({ row, onToggleEye, onRemove, onVideo, onSkip, capture = null }: Props) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
     useSortable({ id: row.id });
   const [thumbFailed, setThumbFailed] = useState(false);
@@ -83,6 +88,9 @@ export function ShowListRow({ row, onToggleEye, onRemove, capture = null }: Prop
       <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
         <span className="max-w-full truncate font-medium">{row.name}</span>
         <StatusBadge badge={row.badge} />
+        {row.playback && onVideo && onSkip && (
+          <VideoControls name={row.name} playback={row.playback} onChange={onVideo} onSkip={onSkip} />
+        )}
         {row.minimised && (
           <span className="rounded-full border border-border px-2 py-0.5 text-xs text-text-muted">
             {t("badge.minimised")}

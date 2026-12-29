@@ -190,6 +190,61 @@ describe("reorder (SL-4)", () => {
   });
 });
 
+describe("video controls (SL-8)", () => {
+  const video = (extra = {}) =>
+    row(1, "talk.mp4", {
+      kind: "video",
+      path: "C:\\clips\\talk.mp4",
+      playback: { paused: false, looped: false, muted: false, volume: 100 },
+      ...extra,
+    });
+
+  it("sl_8_pause_loop_and_mute_buttons_send_one_change_each", async () => {
+    const fake = setup([video()]);
+    await screen.findByText("talk.mp4");
+    await userEvent.click(screen.getByRole("button", { name: en["video.pause"].replace("{name}", "talk.mp4") }));
+    await userEvent.click(screen.getByRole("button", { name: en["video.loop"].replace("{name}", "talk.mp4") }));
+    await userEvent.click(screen.getByRole("button", { name: en["video.mute"].replace("{name}", "talk.mp4") }));
+    expect(fake.calls.filter((c) => c.startsWith("setVideo"))).toEqual([
+      'setVideo:1:{"paused":true}',
+      'setVideo:1:{"looped":true}',
+      'setVideo:1:{"muted":true}',
+    ]);
+  });
+
+  it("sl_8_a_paused_video_offers_play_and_shows_the_pressed_state", async () => {
+    setup([video({ playback: { paused: true, looped: true, muted: false, volume: 50 } })]);
+    const play = await screen.findByRole("button", { name: en["video.play"].replace("{name}", "talk.mp4") });
+    expect(play).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: en["video.loop"].replace("{name}", "talk.mp4") })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("sl_8_skip_buttons_jump_ten_seconds_either_way", async () => {
+    const fake = setup([video()]);
+    await screen.findByText("talk.mp4");
+    const back = en["video.back"].replace("{name}", "talk.mp4").replace("{seconds}", "10");
+    const forward = en["video.forward"].replace("{name}", "talk.mp4").replace("{seconds}", "10");
+    await userEvent.click(screen.getByRole("button", { name: back }));
+    await userEvent.click(screen.getByRole("button", { name: forward }));
+    expect(fake.calls.filter((c) => c.startsWith("skipVideo"))).toEqual(["skipVideo:1:-10", "skipVideo:1:10"]);
+  });
+
+  it("sl_8_the_volume_slider_is_labelled_and_off_while_muted", async () => {
+    setup([video({ playback: { paused: false, looped: false, muted: true, volume: 70 } })]);
+    const slider = await screen.findByRole("slider", { name: en["video.volume"].replace("{name}", "talk.mp4") });
+    expect(slider).toBeDisabled();
+  });
+
+  it("sl_8_pictures_and_windows_get_no_video_controls", async () => {
+    setup([row(1, "a.png")]);
+    await screen.findByText("a.png");
+    expect(screen.queryByRole("group", { name: /Playback controls/ })).not.toBeInTheDocument();
+  });
+});
+
 describe("videos (SL-2, SL-8)", () => {
   it("sl_8_a_video_row_shows_its_name_and_never_breaks_without_a_picture", async () => {
     setup([row(1, "talk.mp4", { kind: "video", path: "C:\\clips\\talk.mp4" })]);

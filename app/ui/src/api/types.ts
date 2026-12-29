@@ -17,7 +17,21 @@ export interface RowView {
   source: string;
   /** A captured window that is minimised. Its last picture is kept. */
   minimised: boolean;
+  /** For a video: how it plays. `null` for everything else. */
+  playback: Playback | null;
 }
+
+/** How a video plays while it is on screen. */
+export interface Playback {
+  paused: boolean;
+  looped: boolean;
+  muted: boolean;
+  /** 0 to 100. */
+  volume: number;
+}
+
+/** What to change about how a video plays. Anything left out stays as it is. */
+export type PlaybackPatch = Partial<Playback>;
 
 export interface ShowListView {
   rows: RowView[];
@@ -45,4 +59,7 @@ export interface ShowListApi {
   setVisible(id: number, visible: boolean): Promise<ShowListView>;
   move(from: number, to: number): Promise<ShowListView>;
   remove(id: number): Promise<ShowListView>;
+  setVideo(id: number, patch: PlaybackPatch): Promise<ShowListView>;
+  /** Jump the video on screen forward or back. Does nothing if it is not on screen. */
+  skipVideo(id: number, seconds: number): Promise<void>;
 }

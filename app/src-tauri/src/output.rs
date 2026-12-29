@@ -16,7 +16,7 @@ use tauri::{
 };
 
 use crate::capture::CaptureLiveSource;
-use crate::show_list::{ErrorView, ShowListView};
+use crate::show_list::{ErrorView, PlaybackView, ShowListView};
 use crate::AppState;
 
 /// Label of the output window. Its capability file uses the same name.
@@ -30,6 +30,8 @@ const WATCH_EVERY: Duration = Duration::from_millis(500);
 pub struct FrameView {
     kind: &'static str,
     path: Option<String>,
+    /// For a video: how it plays.
+    playback: Option<PlaybackView>,
 }
 
 impl From<&Frame> for FrameView {
@@ -38,20 +40,24 @@ impl From<&Frame> for FrameView {
             Frame::Standby => Self {
                 kind: "standby",
                 path: None,
+                playback: None,
             },
             Frame::Image(path) => Self {
                 kind: "image",
                 path: Some(path.to_string_lossy().into_owned()),
+                playback: None,
             },
-            Frame::Video(path) => Self {
+            Frame::Video { path, playback } => Self {
                 kind: "video",
                 path: Some(path.to_string_lossy().into_owned()),
+                playback: Some((*playback).into()),
             },
             // Live windows are drawn by the native surface, never by this page. If one
             // ever reaches it, the page shows standby.
             Frame::Live(_) => Self {
                 kind: "standby",
                 path: None,
+                playback: None,
             },
         }
     }
@@ -197,7 +203,10 @@ fn frame_for(view: &ShowListView) -> Frame {
             if row.kind == "capture" {
                 Frame::Live(row.source.clone())
             } else if row.kind == "video" {
-                Frame::Video(row.path.clone().into())
+                Frame::Video {
+                    path: row.path.clone().into(),
+                    playback: row.playback.map(Into::into).unwrap_or_default(),
+                }
             } else {
                 Frame::Image(row.path.clone().into())
             }
@@ -224,6 +233,12 @@ pub fn output_screen(app: &AppHandle) -> Option<DisplayId> {
     let displays = provider(app).displays().ok()?;
     let picked = app.state::<OutputState>().picked().clone();
     selected_screen(picked.as_ref(), &displays)
+}
+
+/// Tell the output page to jump the video it is playing (SL-8). A failure is ignored:
+/// the video simply carries on.
+pub fn skip_video(app: &AppHandle, seconds: i32) {
+    let _ = app.emit_to(LABEL, "video_skip", seconds);
 }
 
 /// Apply the current screens and list to the output. Does nothing when off.
@@ -471,6 +486,7 @@ pub async fn output_frame(app: AppHandle) -> Result<FrameView, ErrorView> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use sp_display::VideoPlayback;
 
     /// M1 exit check (PRD section 10): drop 3 images, toggle eyes, drag the order. What
     /// the fake projector shows must equal the resolver's answer after every step.
@@ -585,7 +601,10 @@ mod tests {
             (image.kind, image.path),
             ("image", Some("a.png".to_owned()))
         );
-        let video = FrameView::from(&Frame::Video("a.mp4".into()));
+        let video = FrameView::from(&Frame::Video {
+            path: "a.mp4".into(),
+            playback: VideoPlayback::default(),
+        });
         assert_eq!(
             (video.kind, video.path),
             ("video", Some("a.mp4".to_owned()))

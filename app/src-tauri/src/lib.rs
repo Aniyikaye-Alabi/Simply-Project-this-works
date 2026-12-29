@@ -12,7 +12,7 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use output::OutputState;
 
-use show_list::{AddResult, ErrorView, ShowList, ShowListView};
+use show_list::{AddResult, ErrorView, PlaybackPatch, ShowList, ShowListView};
 use sp_media::{IMAGE_EXTENSIONS, VIDEO_EXTENSIONS};
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
@@ -150,6 +150,38 @@ async fn show_list_remove(
     Ok(view)
 }
 
+/// Change how a video plays: pause, loop, mute or volume (SL-8).
+#[tauri::command]
+async fn show_list_set_video(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: u64,
+    patch: PlaybackPatch,
+) -> Result<ShowListView, ErrorView> {
+    let view = {
+        let mut list = state.list();
+        list.set_playback(id, &patch)?;
+        list.view()
+    };
+    output::refresh(&app);
+    Ok(view)
+}
+
+/// Jump a video forward or back by a few seconds, if it is the one on screen (SL-8).
+#[tauri::command]
+async fn show_list_skip_video(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: u64,
+    seconds: i32,
+) -> Result<(), ErrorView> {
+    let on_screen = state.list().video_on_screen(id);
+    if on_screen {
+        output::skip_video(&app, seconds.clamp(-120, 120));
+    }
+    Ok(())
+}
+
 /// Starts the app. A start-up failure is reported and the process exits cleanly,
 /// because panics must never reach the user (AGENTS.md section 4.2).
 pub fn run() {
@@ -182,6 +214,8 @@ pub fn run() {
             show_list_set_visible,
             show_list_move,
             show_list_remove,
+            show_list_set_video,
+            show_list_skip_video,
             capture::capture_sources,
             capture::capture_thumbnail,
             capture::capture_add,

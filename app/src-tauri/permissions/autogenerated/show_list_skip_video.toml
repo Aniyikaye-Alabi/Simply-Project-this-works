@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-show-list-skip-video"
+description = "Enables the show_list_skip_video command without any pre-configured scope."
+commands.allow = ["show_list_skip_video"]
+
+[[permission]]
+identifier = "deny-show-list-skip-video"
+description = "Denies the show_list_skip_video command without any pre-configured scope."
+commands.deny = ["show_list_skip_video"]

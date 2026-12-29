@@ -10,6 +10,30 @@ use sp_core::UserError;
 use crate::display::{Display, DisplayId};
 use crate::target::{check_live, LiveCheck, OutputTarget};
 
+/// How a video plays while it is on screen (PRD SL-8).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct VideoPlayback {
+    /// Held on its current picture.
+    pub paused: bool,
+    /// Starts again from the beginning when it ends.
+    pub looped: bool,
+    /// Silent.
+    pub muted: bool,
+    /// Loudness, 0 to 100.
+    pub volume: u8,
+}
+
+impl Default for VideoPlayback {
+    fn default() -> Self {
+        Self {
+            paused: false,
+            looped: false,
+            muted: false,
+            volume: 100,
+        }
+    }
+}
+
 /// What the audience should see.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Frame {
@@ -17,8 +41,13 @@ pub enum Frame {
     Standby,
     /// A picture.
     Image(PathBuf),
-    /// A video file, played by the output page (PRD SL-8).
-    Video(PathBuf),
+    /// A video file, played by the output page, and how it should play (PRD SL-8).
+    Video {
+        /// The file.
+        path: PathBuf,
+        /// Paused, looping, muted and its volume.
+        playback: VideoPlayback,
+    },
     /// A live window or screen, by the app's opaque id (PRD CAP-2).
     Live(String),
 }

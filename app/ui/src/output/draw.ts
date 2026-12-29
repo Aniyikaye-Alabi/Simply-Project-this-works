@@ -1,10 +1,22 @@
+/** How a video plays while it is on screen (SL-8). */
+export interface Playback {
+  paused: boolean;
+  looped: boolean;
+  muted: boolean;
+  /** 0 to 100. */
+  volume: number;
+}
+
 export interface Frame {
   kind: "standby" | "image" | "video";
   path: string | null;
+  playback?: Playback | null;
 }
 
 /** How many videos stay loaded so one that comes back resumes where it was (SL-8). */
 const KEEP_VIDEOS = 3;
+
+const DEFAULT_PLAYBACK: Playback = { paused: false, looped: false, muted: false, volume: 100 };
 
 /**
  * Draws frames into `root`. Standby is plain black. A new picture or video replaces the
@@ -17,6 +29,7 @@ const KEEP_VIDEOS = 3;
 export function createDrawer(root: HTMLElement, toSrc: (path: string) => string) {
   let wanted: string | null = null;
   let playing: HTMLVideoElement | null = null;
+  let playback: Playback = DEFAULT_PLAYBACK;
   const videos = new Map<string, HTMLVideoElement>();
 
   const forget = (path: string) => {
@@ -35,7 +48,15 @@ export function createDrawer(root: HTMLElement, toSrc: (path: string) => string)
     }
   };
 
-  const play = (video: HTMLVideoElement) => {
+  /** Make the video match the settings, starting or holding it as asked. */
+  const apply = (video: HTMLVideoElement) => {
+    video.loop = playback.looped;
+    video.muted = playback.muted;
+    video.volume = Math.min(1, Math.max(0, playback.volume / 100));
+    if (playback.paused) {
+      video.pause();
+      return;
+    }
     // If Windows refuses to start it with sound, a silent picture beats a black screen.
     video.play().catch(() => {
       video.muted = true;
@@ -58,7 +79,7 @@ export function createDrawer(root: HTMLElement, toSrc: (path: string) => string)
       if (wanted !== key) return;
       root.replaceChildren(ready);
       playing = ready;
-      play(ready);
+      apply(ready);
     };
     if (ready.readyState >= 2) {
       show();
@@ -87,10 +108,15 @@ export function createDrawer(root: HTMLElement, toSrc: (path: string) => string)
     image.src = toSrc(path);
   };
 
-  return (frame: Frame) => {
+  const draw = (frame: Frame) => {
     const path = frame.kind === "standby" ? null : frame.path;
     const key = path === null ? null : `${frame.kind}:${path}`;
-    if (key === wanted) return;
+    if (frame.kind === "video") playback = frame.playback ?? DEFAULT_PLAYBACK;
+    if (key === wanted) {
+      // The same video with new settings: change it in place, never reload it.
+      if (frame.kind === "video" && playing) apply(playing);
+      return;
+    }
     wanted = key;
     playing?.pause();
     playing = null;
@@ -102,4 +128,13 @@ export function createDrawer(root: HTMLElement, toSrc: (path: string) => string)
       drawImage(path, key);
     }
   };
+
+  /** Jump the video on screen forward or back, staying inside the video. */
+  const skip = (seconds: number) => {
+    if (!playing) return;
+    const end = Number.isFinite(playing.duration) ? playing.duration : Number.MAX_SAFE_INTEGER;
+    playing.currentTime = Math.min(end, Math.max(0, playing.currentTime + seconds));
+  };
+
+  return Object.assign(draw, { skip });
 }

@@ -27,7 +27,7 @@ pub use live::{
     letterbox, FrameSink, LiveFrame, LiveOutputRenderer, LiveSource, LiveStream, LiveSurface,
 };
 pub use provider::DisplayProvider;
-pub use session::{Frame, OutputRenderer, OutputSession, SessionStatus};
+pub use session::{Frame, OutputRenderer, OutputSession, SessionStatus, VideoPlayback};
 pub use target::{
     check_live, preselect, selected_screen, LiveCheck, OutputTarget, Preselection, TargetChange,
 };

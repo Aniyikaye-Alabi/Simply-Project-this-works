@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { tauriApi, toErrorView } from "../api/showListApi";
-import type { AddResult, ErrorView, ShowListApi, ShowListView } from "../api/types";
+import type { AddResult, ErrorView, PlaybackPatch, ShowListApi, ShowListView } from "../api/types";
 
 interface ShowListState {
   view: ShowListView | null;
@@ -15,6 +15,8 @@ interface ShowListState {
   /** Called once, when a drag is dropped (SL-4). Never during the drag. */
   commitMove(from: number, to: number): Promise<void>;
   remove(id: number): Promise<void>;
+  setVideo(id: number, patch: PlaybackPatch): Promise<void>;
+  skipVideo(id: number, seconds: number): Promise<void>;
   dismissErrors(): void;
 }
 
@@ -71,6 +73,15 @@ export const useShowList = create<ShowListState>((set, get) => {
       await updateView((api) => api.move(from, to));
     },
     remove: (id) => updateView((api) => api.remove(id)),
+    setVideo: (id, patch) => updateView((api) => api.setVideo(id, patch)),
+    async skipVideo(id, seconds) {
+      // A missed skip is harmless: the video simply carries on.
+      try {
+        await get().api.skipVideo(id, seconds);
+      } catch {
+        // Nothing to show.
+      }
+    },
     dismissErrors: () => set({ errors: [] }),
   };
 });

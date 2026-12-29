@@ -7,11 +7,12 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use sp_capture::{row_effect, CaptureProvider, SourceId};
 use sp_core::{
     badges, resolve, Badge, Controls, CueStack, Item, ItemId, ItemState, Program, UserError,
 };
+use sp_display::VideoPlayback;
 use sp_media::{validate_image, validate_video, VIDEO_EXTENSIONS};
 
 /// Most items one show list holds. Keeps memory and the UI bounded.
@@ -27,8 +28,8 @@ pub struct ShowList {
     paths: HashMap<ItemId, PathBuf>,
     /// Items that are a window or screen, by what they capture (CAP-1).
     captures: HashMap<ItemId, SourceId>,
-    /// Items that are videos (SL-8).
-    videos: HashSet<ItemId>,
+    /// Items that are videos, and how each one plays (SL-8).
+    playback: HashMap<ItemId, VideoPlayback>,
     /// Captured windows that are minimised right now (CAP-4).
     minimised: HashSet<ItemId>,
     next_id: u64,
@@ -57,6 +58,58 @@ pub struct RowView {
     pub source: String,
     /// A captured window that is minimised: it keeps its last picture (CAP-4).
     pub minimised: bool,
+    /// For a video: how it plays. `None` for everything else.
+    pub playback: Option<PlaybackView>,
+}
+
+/// How a video plays, as the UI and the output page see it (SL-8).
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaybackView {
+    /// Held on its current picture.
+    pub paused: bool,
+    /// Starts again when it ends.
+    pub looped: bool,
+    /// Silent.
+    pub muted: bool,
+    /// Loudness, 0 to 100.
+    pub volume: u8,
+}
+
+impl From<VideoPlayback> for PlaybackView {
+    fn from(p: VideoPlayback) -> Self {
+        Self {
+            paused: p.paused,
+            looped: p.looped,
+            muted: p.muted,
+            volume: p.volume,
+        }
+    }
+}
+
+impl From<PlaybackView> for VideoPlayback {
+    fn from(p: PlaybackView) -> Self {
+        Self {
+            paused: p.paused,
+            looped: p.looped,
+            muted: p.muted,
+            volume: p.volume,
+        }
+    }
+}
+
+/// What to change about how a video plays. Anything left out stays as it is.
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaybackPatch {
+    /// Pause or play.
+    pub paused: Option<bool>,
+    /// Loop or not.
+    pub looped: Option<bool>,
+    /// Mute or not.
+    pub muted: Option<bool>,
+    /// New loudness; anything above 100 counts as 100.
+    pub volume: Option<u8>,
 }
 
 /// The whole list, as the UI sees it.
@@ -181,7 +234,7 @@ impl ShowList {
                     });
                     self.paths.insert(id, resolved);
                     if video {
-                        self.videos.insert(id);
+                        self.playback.insert(id, VideoPlayback::default());
                     }
                 }
                 Err(error) => errors.push(error.into()),
@@ -191,6 +244,36 @@ impl ShowList {
             view: self.view(),
             errors,
         }
+    }
+
+    /// Change how a video plays (SL-8).
+    ///
+    /// # Errors
+    /// The item is not in the list, or is not a video.
+    pub fn set_playback(&mut self, id: u64, patch: &PlaybackPatch) -> Result<(), UserError> {
+        let playback = self
+            .playback
+            .get_mut(&ItemId(id))
+            .ok_or_else(unknown_item)?;
+        if let Some(paused) = patch.paused {
+            playback.paused = paused;
+        }
+        if let Some(looped) = patch.looped {
+            playback.looped = looped;
+        }
+        if let Some(muted) = patch.muted {
+            playback.muted = muted;
+        }
+        if let Some(volume) = patch.volume {
+            playback.volume = volume.min(100);
+        }
+        Ok(())
+    }
+
+    /// True when `id` is a video that is on screen right now.
+    #[must_use]
+    pub fn video_on_screen(&self, id: u64) -> bool {
+        self.playback.contains_key(&ItemId(id)) && self.view().on_screen == Some(id)
     }
 
     /// Turn an item's eye on or off (SL-5).
@@ -230,7 +313,7 @@ impl ShowList {
         self.stack.remove(id).ok_or_else(unknown_item)?;
         self.paths.remove(&id);
         self.captures.remove(&id);
-        self.videos.remove(&id);
+        self.playback.remove(&id);
         self.minimised.remove(&id);
         Ok(())
     }
@@ -320,7 +403,7 @@ impl ShowList {
                     .unwrap_or_default(),
                 kind: if self.captures.contains_key(&item.id) {
                     "capture"
-                } else if self.videos.contains(&item.id) {
+                } else if self.playback.contains_key(&item.id) {
                     "video"
                 } else {
                     "image"
@@ -331,6 +414,7 @@ impl ShowList {
                     .map(crate::capture::id_text)
                     .unwrap_or_default(),
                 minimised: self.minimised.contains(&item.id),
+                playback: self.playback.get(&item.id).copied().map(PlaybackView::from),
             })
             .collect();
         let on_screen = match resolve::<()>(&self.stack, Controls::default(), None) {
@@ -389,12 +473,72 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn sl_8_a_new_video_plays_from_the_start_at_full_volume() {
+        let dir = tempfile::tempdir().expect("dir");
+        let mut list = ShowList::default();
+        let view = list.add_files(&[mp4(dir.path(), "a.mp4")]).view;
+        let play = view.rows[0].playback.expect("a video has playback");
+        assert_eq!(
+            (play.paused, play.looped, play.muted, play.volume),
+            (false, false, false, 100)
+        );
+    }
+
+    #[test]
+    fn sl_8_playback_changes_apply_one_at_a_time_and_volume_stops_at_100() {
+        let dir = tempfile::tempdir().expect("dir");
+        let mut list = ShowList::default();
+        let id = list.add_files(&[mp4(dir.path(), "a.mp4")]).view.rows[0].id;
+        let patch = PlaybackPatch {
+            looped: Some(true),
+            volume: Some(250),
+            ..PlaybackPatch::default()
+        };
+        list.set_playback(id, &patch).expect("change");
+        let play = list.view().rows[0].playback.expect("playback");
+        assert_eq!(
+            (play.looped, play.paused, play.muted, play.volume),
+            (true, false, false, 100)
+        );
+        let quiet = PlaybackPatch {
+            muted: Some(true),
+            volume: Some(30),
+            ..PlaybackPatch::default()
+        };
+        list.set_playback(id, &quiet).expect("change");
+        let play = list.view().rows[0].playback.expect("playback");
+        assert_eq!((play.looped, play.muted, play.volume), (true, true, 30));
+    }
+
+    #[test]
+    fn sl_8_pictures_have_no_playback_and_cannot_be_given_any() {
+        let dir = tempfile::tempdir().expect("dir");
+        let mut list = ShowList::default();
+        let id = list.add_files(&[png(dir.path(), "a.png")]).view.rows[0].id;
+        assert!(list.view().rows[0].playback.is_none());
+        let error = list
+            .set_playback(id, &PlaybackPatch::default())
+            .expect_err("not a video");
+        assert_eq!(error.code, "item_not_found");
+        assert!(list.set_playback(999, &PlaybackPatch::default()).is_err());
+    }
+
+    #[test]
+    fn sl_8_only_the_video_on_screen_can_be_skipped() {
+        let dir = tempfile::tempdir().expect("dir");
+        let mut list = ShowList::default();
+        let id = list.add_files(&[mp4(dir.path(), "a.mp4")]).view.rows[0].id;
+        assert!(!list.video_on_screen(id));
+        list.set_visible(id, true).expect("eye on");
+        assert!(list.video_on_screen(id));
+    }
+    #[test]
     fn sl_8_removing_a_video_forgets_it_was_a_video() {
         let dir = tempfile::tempdir().expect("dir");
         let mut list = ShowList::default();
         let id = list.add_files(&[mp4(dir.path(), "a.mp4")]).view.rows[0].id;
         list.remove(id).expect("remove");
-        assert!(list.videos.is_empty());
+        assert!(list.playback.is_empty());
     }
     #[test]
     fn sl_1_added_images_start_with_the_eye_off_and_nothing_on_screen() {

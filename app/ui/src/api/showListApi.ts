@@ -46,6 +46,8 @@ export const tauriApi: ShowListApi = {
   setVisible: (id, visible) => call("show_list_set_visible", { id, visible }),
   move: (from, to) => call("show_list_move", { from, to }),
   remove: (id) => call("show_list_remove", { id }),
+  setVideo: (id, patch) => call("show_list_set_video", { id, patch }),
+  skipVideo: (id, seconds) => call("show_list_skip_video", { id, seconds }),
 };
 
 /** A URL the window can use to draw a file the user added. Empty if unavailable. */

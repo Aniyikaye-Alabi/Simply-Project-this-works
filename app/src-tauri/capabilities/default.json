@@ -11,6 +11,8 @@
     "allow-show-list-set-visible",
     "allow-show-list-move",
     "allow-show-list-remove",
+    "allow-show-list-set-video",
+    "allow-show-list-skip-video",
     "allow-capture-sources",
     "allow-capture-thumbnail",
     "allow-capture-add",

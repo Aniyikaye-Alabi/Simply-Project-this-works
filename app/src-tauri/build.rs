@@ -11,6 +11,8 @@ fn main() {
         "show_list_set_visible",
         "show_list_move",
         "show_list_remove",
+        "show_list_set_video",
+        "show_list_skip_video",
         "capture_sources",
         "capture_thumbnail",
         "capture_add",
