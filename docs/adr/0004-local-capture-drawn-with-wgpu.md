@@ -43,3 +43,19 @@ app (a pause when the picture stopped changing, or start-up). The "frame age" fi
 - Protected (DRM) windows capture as black. That is handled separately (CAP rules).
 - A spike frame over about 290 ms must not appear in the real feature. If a source stops
   updating, the last frame stays on screen, as the resolver and ADR 0001 already say.
+
+## Implementation (25 Dec 2026)
+- `sp-display::LiveOutputRenderer` joins the existing output window (pictures, standby)
+  with a native `wgpu` surface (live windows and screens) behind `OutputRenderer`. The
+  session does not know the difference.
+- The surface is a second borderless window on the same display, created hidden. It is
+  shown only when the first picture of a new stream arrives, so the old content stays up
+  until then. When leaving live, the new content goes on the lower window first, then the
+  surface is hidden, so there is no gap.
+- Each stream has a generation number. Pictures from an older stream are dropped, so a
+  late frame can never flash the previous window.
+- Both output windows are out of Alt+Tab and the taskbar, never take focus, and are
+  excluded from screen capture (`WDA_EXCLUDEFROMCAPTURE`, Windows 10 2004+). The app
+  also re-checks at start that a live item is not the audience screen or its own window.
+- If the surface cannot be created or a window cannot be captured, the audience sees
+  standby, never an error. Pictures keep working.

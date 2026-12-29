@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import type { CaptureApi } from "../api/captureApi";
 import { fileSrc } from "../api/showListApi";
 import type { RowView } from "../api/types";
 import { t } from "../i18n";
+import { CapturePicture } from "./CapturePicture";
 import { EyeButton } from "./EyeButton";
 import { StatusBadge } from "./StatusBadge";
 
@@ -11,9 +13,11 @@ interface Props {
   row: RowView;
   onToggleEye: () => void;
   onRemove: () => void;
+  /** Draws a captured window's picture. `null` outside the app. */
+  capture?: CaptureApi | null;
 }
 
-export function ShowListRow({ row, onToggleEye, onRemove }: Props) {
+export function ShowListRow({ row, onToggleEye, onRemove, capture = null }: Props) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
     useSortable({ id: row.id });
   const [thumbFailed, setThumbFailed] = useState(false);
@@ -46,7 +50,15 @@ export function ShowListRow({ row, onToggleEye, onRemove }: Props) {
       </button>
 
       <div className="flex h-12 w-16 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-surface text-center text-xs text-text-muted">
-        {src && !thumbFailed ? (
+        {row.kind === "capture" ? (
+          <CapturePicture
+            api={capture}
+            source={row.source}
+            alt={t("row.captureAlt", { name: row.name })}
+            live={row.state === "ready" && !row.minimised}
+            className="h-full w-full object-cover"
+          />
+        ) : src && !thumbFailed ? (
           <img
             src={src}
             alt=""
@@ -63,6 +75,11 @@ export function ShowListRow({ row, onToggleEye, onRemove }: Props) {
       <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
         <span className="max-w-full truncate font-medium">{row.name}</span>
         <StatusBadge badge={row.badge} />
+        {row.minimised && (
+          <span className="rounded-full border border-border px-2 py-0.5 text-xs text-text-muted">
+            {t("badge.minimised")}
+          </span>
+        )}
       </div>
 
       <EyeButton name={row.name} visible={row.visible} onToggle={onToggleEye} />

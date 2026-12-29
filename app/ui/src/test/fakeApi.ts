@@ -39,7 +39,7 @@ export function createFakeApi(initial: RowView[] = []) {
 
   const addNames = (names: string[]): AddResult => {
     for (const name of names) {
-      rows.push({ id: nextId++, name, visible: false, state: "ready", badge: "none", path: `C:\\pics\\${name}` });
+      rows.push({ id: nextId++, name, visible: false, state: "ready", badge: "none", path: `C:\\pics\\${name}`, kind: "image", source: "", minimised: false });
     }
     return { view: view(), errors: [] };
   };
@@ -92,5 +92,16 @@ export function createFakeApi(initial: RowView[] = []) {
 }
 
 export function row(id: number, name: string, extra: Partial<RowView> = {}): RowView {
-  return { id, name, visible: false, state: "ready", badge: "none", path: `C:\\pics\\${name}`, ...extra };
+  return {
+    id,
+    name,
+    visible: false,
+    state: "ready",
+    badge: "none",
+    path: `C:\\pics\\${name}`,
+    kind: "image",
+    source: "",
+    minimised: false,
+    ...extra,
+  };
 }

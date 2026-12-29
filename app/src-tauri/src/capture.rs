@@ -8,15 +8,19 @@ use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use serde::Serialize;
 use sp_capture::{
-    check_pickable, group, Candidate, CaptureProvider, Excluded, SourceId, Thumbnailer,
-    WindowsCaptureProvider, WindowsThumbnailer,
+    check_pickable, group, start_stream, Candidate, CaptureProvider, Excluded, SourceId,
+    StreamHandle, Thumbnailer, WindowsCaptureProvider, WindowsThumbnailer,
 };
 use sp_core::UserError;
-use sp_display::{monitor_handle, DisplayId, DisplayProvider, WindowsDisplayProvider};
-use tauri::{AppHandle, Manager};
+use sp_display::{
+    monitor_handle, DisplayId, DisplayProvider, FrameSink, LiveFrame, LiveSource, LiveStream,
+    WindowsDisplayProvider,
+};
+use tauri::{AppHandle, Manager, State};
 
 use crate::output;
-use crate::show_list::ErrorView;
+use crate::show_list::{AddResult, ErrorView};
+use crate::AppState;
 
 /// Largest preview we ever make, in pixels.
 const THUMB_WIDTH: u32 = 320;
@@ -55,7 +59,7 @@ pub struct ThumbnailView {
 }
 
 /// The id text the UI uses for a source.
-fn id_text(id: &SourceId) -> String {
+pub(crate) fn id_text(id: &SourceId) -> String {
     match id {
         SourceId::Screen(path) => format!("screen:{path}"),
         SourceId::Window(handle) => format!("window:{handle}"),
@@ -101,6 +105,30 @@ fn sources_view(candidates: &[Candidate], excluded: &Excluded) -> SourcesView {
     }
 }
 
+/// The source and name for an item the user chose. The id must be one the system lists
+/// right now and must not be blocked (CAP-1, CAP-3).
+fn pick_capture(
+    candidates: &[Candidate],
+    excluded: &Excluded,
+    id: &str,
+) -> Result<(SourceId, String), UserError> {
+    let source = parse_id(id).ok_or_else(gone)?;
+    let found = candidates
+        .iter()
+        .find(|c| c.id == source)
+        .ok_or_else(gone)?;
+    check_pickable(&source, excluded)?;
+    Ok((source, found.title.clone()))
+}
+
+fn gone() -> UserError {
+    UserError::new(
+        "capture_not_found",
+        "That window or screen is not available any more.",
+        "Open the picker again and choose another.",
+    )
+}
+
 /// A preview for one listed source. The id must be one the system lists right now, and
 /// a blocked source gets no preview, so nothing is captured on the UI's say-so alone.
 fn thumbnail_view(
@@ -123,7 +151,7 @@ fn thumbnail_view(
 }
 
 /// The real Windows list of windows, with screens taken from the display crate.
-fn real_provider() -> WindowsCaptureProvider {
+pub(crate) fn real_provider() -> WindowsCaptureProvider {
     WindowsCaptureProvider::new(|| {
         WindowsDisplayProvider::new()
             .displays()
@@ -153,6 +181,49 @@ fn excluded_now(app: &AppHandle) -> Excluded {
         }
     }
     excluded
+}
+
+/// Starts live pictures of a window or screen for the output (CAP-2). It checks again
+/// that the thing is not the audience screen or one of our own windows (CAP-3), so a
+/// screen added earlier and later chosen as the output can never mirror itself.
+pub struct CaptureLiveSource {
+    app: AppHandle,
+}
+
+impl CaptureLiveSource {
+    pub fn new(app: AppHandle) -> Self {
+        Self { app }
+    }
+}
+
+/// Keeps a capture running; dropping it stops the capture.
+struct RunningStream(Option<StreamHandle>);
+
+impl LiveStream for RunningStream {}
+
+impl Drop for RunningStream {
+    fn drop(&mut self) {
+        drop(self.0.take());
+    }
+}
+
+impl LiveSource for CaptureLiveSource {
+    fn start(&self, source: &str, sink: FrameSink) -> Result<Box<dyn LiveStream>, UserError> {
+        let id = parse_id(source).ok_or_else(gone)?;
+        check_pickable(&id, &excluded_now(&self.app))?;
+        let handle = start_stream(
+            &id,
+            &|path| monitor_handle(&DisplayId(path.to_owned())),
+            std::sync::Arc::new(move |width, height, bgra| {
+                sink(LiveFrame {
+                    width,
+                    height,
+                    bgra,
+                });
+            }),
+        )?;
+        Ok(Box::new(RunningStream(Some(handle))))
+    }
 }
 
 /// Run slow Windows work off the async threads, turning a crash into a plain error.
@@ -190,6 +261,35 @@ pub async fn capture_thumbnail(app: AppHandle, id: String) -> Result<ThumbnailVi
         thumbnail_view(&thumbnailer, &candidates, &excluded_now(&app), &id)
     })
     .await
+}
+
+/// Add the chosen window or screen to the show list (CAP-1). Everything is re-checked
+/// here; the UI's id is only a request.
+#[tauri::command]
+pub async fn capture_add(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<AddResult, ErrorView> {
+    let picked = {
+        let app = app.clone();
+        blocking(move || {
+            let candidates = real_provider().candidates()?;
+            pick_capture(&candidates, &excluded_now(&app), &id)
+        })
+        .await?
+    };
+    let view = {
+        let mut list = state.list();
+        list.add_capture(picked.0, picked.1)?;
+        list.refresh_captures(&real_provider());
+        list.view()
+    };
+    output::refresh(&app);
+    Ok(AddResult {
+        view,
+        errors: Vec::new(),
+    })
 }
 
 #[cfg(test)]
@@ -239,6 +339,27 @@ mod tests {
             "Window:1",
         ] {
             assert_eq!(parse_id(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn cap_1_a_chosen_window_is_checked_again_before_it_is_added() {
+        let (candidates, excluded) = world();
+        let ok = pick_capture(&candidates, &excluded, "window:10");
+        assert_eq!(ok, Ok((SourceId::Window(10), "Slides".to_owned())));
+        for (id, code) in [
+            ("window:11", "capture_own_window"),
+            ("screen:projector", "capture_output_screen"),
+            ("window:99", "capture_not_found"),
+            ("junk", "capture_not_found"),
+        ] {
+            assert_eq!(
+                pick_capture(&candidates, &excluded, id)
+                    .err()
+                    .map(|e| e.code),
+                Some(code),
+                "{id}"
+            );
         }
     }
 

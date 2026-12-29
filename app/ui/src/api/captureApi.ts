@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { ErrorView } from "./types";
+import type { AddResult, ErrorView } from "./types";
 
 /** One screen or window in the picker (app/src-tauri/src/capture.rs). */
 export interface PickerEntry {
@@ -30,9 +30,12 @@ export interface CaptureApi {
   sources(): Promise<PickerList>;
   /** Rejects when there is no picture (minimised, not drawing, gone). */
   preview(id: string): Promise<Preview>;
+  /** Put the chosen screen or window in the show list, eye off. */
+  add(id: string): Promise<AddResult>;
 }
 
 export const tauriCaptureApi: CaptureApi = {
   sources: () => invoke<PickerList>("capture_sources"),
   preview: (id) => invoke<Preview>("capture_thumbnail", { id }),
+  add: (id) => invoke<AddResult>("capture_add", { id }),
 };

@@ -11,7 +11,7 @@ import {
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { useCallback, useEffect, useState } from "react";
 import { tauriCaptureApi, type CaptureApi } from "../api/captureApi";
-import { insideApp } from "../api/showListApi";
+import { insideApp, toErrorView } from "../api/showListApi";
 import type { RowView } from "../api/types";
 import { useFileDrop } from "../hooks/useFileDrop";
 import { t } from "../i18n";
@@ -23,6 +23,9 @@ import { ShowListRow } from "./ShowListRow";
  * Where a drop lands. Returns null when nothing should move. The list only changes on
  * drop, never while dragging (SL-4, AGENTS.md section 3 invariant 4).
  */
+/** A closed or minimised window must show on its row within about a second (A4, CAP-4). */
+const POLL_EVERY_MS = 1000;
+
 export function dropTarget(
   rows: readonly RowView[],
   activeId: number | string,
@@ -53,7 +56,14 @@ function announcements(rows: readonly RowView[]): Announcements {
   };
 }
 
-export function ShowList({ capture = insideApp() ? tauriCaptureApi : null }: { capture?: CaptureApi | null }) {
+export function ShowList({
+  capture = insideApp() ? tauriCaptureApi : null,
+  pollMs = POLL_EVERY_MS,
+}: {
+  capture?: CaptureApi | null;
+  /** How often to re-check windows and screens in the list. */
+  pollMs?: number;
+}) {
   const [picking, setPicking] = useState(false);
   const view = useShowList((s) => s.view);
   const load = useShowList((s) => s.load);
@@ -62,10 +72,19 @@ export function ShowList({ capture = insideApp() ? tauriCaptureApi : null }: { c
   const setVisible = useShowList((s) => s.setVisible);
   const commitMove = useShowList((s) => s.commitMove);
   const remove = useShowList((s) => s.remove);
+  const poll = useShowList((s) => s.poll);
+  const hasCaptures = useShowList((s) => s.view?.rows.some((r) => r.kind === "capture") ?? false);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Windows can close at any moment, so the list re-reads itself while it has any.
+  useEffect(() => {
+    if (!hasCaptures) return;
+    const timer = setInterval(() => void poll(), pollMs);
+    return () => clearInterval(timer);
+  }, [hasCaptures, poll, pollMs]);
 
   const onDrop = useCallback((paths: string[]) => void addPaths(paths), [addPaths]);
   const dropping = useFileDrop(onDrop);
@@ -113,7 +132,18 @@ export function ShowList({ capture = insideApp() ? tauriCaptureApi : null }: { c
           </button>
         </div>
       </div>
-      {capture && picking && <CapturePicker api={capture} onClose={() => setPicking(false)} />}
+      {capture && picking && (
+        <CapturePicker
+          api={capture}
+          onClose={() => setPicking(false)}
+          onAdd={(id) => {
+            capture.add(id).then(
+              (result) => useShowList.setState({ view: result.view, errors: result.errors }),
+              (error: unknown) => useShowList.setState({ errors: [toErrorView(error)] }),
+            );
+          }}
+        />
+      )}
 
       {view === null ? (
         <p role="status" className="py-8 text-center text-text-muted">
@@ -142,6 +172,7 @@ export function ShowList({ capture = insideApp() ? tauriCaptureApi : null }: { c
                   <ShowListRow
                     key={row.id}
                     row={row}
+                    capture={capture}
                     onToggleEye={() => void setVisible(row.id, !row.visible)}
                     onRemove={() => void remove(row.id)}
                   />

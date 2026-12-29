@@ -17,6 +17,8 @@ pub enum Frame {
     Standby,
     /// A picture.
     Image(PathBuf),
+    /// A live window or screen, by the app's opaque id (PRD CAP-2).
+    Live(String),
 }
 
 /// The thing that draws the output. The app implements it with a window.

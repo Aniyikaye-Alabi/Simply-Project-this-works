@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { fileSrc } from "../api/showListApi";
+import { tauriCaptureApi, type CaptureApi } from "../api/captureApi";
+import { fileSrc, insideApp } from "../api/showListApi";
 import { t } from "../i18n";
 import { useShowList } from "../state/showListStore";
+import { CapturePicture } from "./CapturePicture";
 
 /** What the audience sees right now, and its name (SL-7). Rust decides which item. */
-export function PreviewPane() {
+export function PreviewPane({ capture = insideApp() ? tauriCaptureApi : null }: { capture?: CaptureApi | null }) {
   const view = useShowList((s) => s.view);
   const current = view?.rows.find((r) => r.id === view.onScreen) ?? null;
   const src = current ? fileSrc(current.path) : "";
@@ -19,7 +21,14 @@ export function PreviewPane() {
         {t("preview.title")}
       </h2>
       <div className="flex aspect-video items-center justify-center overflow-hidden rounded-xl bg-black">
-        {current && src && src !== failedSrc ? (
+        {current?.kind === "capture" ? (
+          <CapturePicture
+            api={capture}
+            source={current.source}
+            alt={t("preview.alt", { name: current.name })}
+            live={!current.minimised}
+          />
+        ) : current && src && src !== failedSrc ? (
           <img
             src={src}
             alt={t("preview.alt", { name: current.name })}

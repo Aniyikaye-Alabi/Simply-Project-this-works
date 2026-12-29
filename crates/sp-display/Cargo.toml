@@ -11,6 +11,9 @@ publish.workspace = true
 sp-core.workspace = true
 
 [target.'cfg(windows)'.dependencies]
+pollster = "0.4"
+wgpu = "26"
+winit = "0.30"
 windows = { version = "0.62", features = [
     "Win32_Devices_Display",
     "Win32_Foundation",

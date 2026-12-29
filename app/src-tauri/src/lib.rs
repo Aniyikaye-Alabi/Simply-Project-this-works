@@ -49,6 +49,7 @@ fn allow_previews(app: &AppHandle, view: &ShowListView) {
 async fn show_list_get(state: State<'_, AppState>) -> Result<ShowListView, ErrorView> {
     let mut list = state.list();
     list.refresh_files();
+    list.refresh_captures(&capture::real_provider());
     Ok(list.view())
 }
 
@@ -166,6 +167,7 @@ pub fn run() {
             show_list_remove,
             capture::capture_sources,
             capture::capture_thumbnail,
+            capture::capture_add,
             output::output_status,
             output::output_start,
             output::output_stop,

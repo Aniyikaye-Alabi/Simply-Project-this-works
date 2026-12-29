@@ -130,6 +130,14 @@ A short, dated log of everything done on SimplyProject, newest at the bottom. Ea
 
 **56. Picker arrow keys fixed (25 Dec 2026).** You found that Up and Down moved sideways through the picker cards. That was not intended: the cards behave like radio buttons, which follow reading order. Up and Down now jump a row, Left and Right still move along the row, and the focus stays put at the top and bottom.
 
+**57. Windows and screens join the show list (25 Dec 2026).** In the picker, choose a window or screen and press Add: it becomes a row with a live picture, eye off. If the window is minimised the row says so and keeps its last picture; if it closes the row turns Not available and the next item takes over. It is not on the projector yet; that is the last piece.
+
+**58. Closed window shows at once (25 Dec 2026).** You found that a visible window row only turned Not available after you switched its eye off. The app already knew; the screen just was not asking. The list now re-checks every second while it holds a window or screen, so closing or minimising shows within about a second. Two new tests cover it.
+
+**59. Live windows on the projector (25 Dec 2026).** A window or screen you added now appears on the projector when its eye is on and it is first in line. It is drawn by a second, native layer over the output window. Switching to and from pictures is meant to be flash-free, and both output windows are hidden from screen capture. Needs your second monitor to confirm.
+
+**60. Live window fixes (29 Dec 2026).** The live window now fills the whole second monitor. Stopping and starting again no longer loses it: the live layer is kept and only hidden, because Windows allows one window loop per app run. A minimised window keeps its last picture, as planned.
+
 ## Open items
 
 - Theme switch inside the real app window needs a quick manual check (run `npm run tauri dev` from `app/ui`).
@@ -138,3 +146,4 @@ A short, dated log of everything done on SimplyProject, newest at the bottom. Ea
 - Replace the placeholder icon before release.
 - Dev-only npm warning: `minimatch` inside ESLint. It does not ship in the app, and the fix is a breaking ESLint change.
 - Disk: about 12 GB free.
+- To do (decide later): the mouse pointer. Today a live window shows the presenter's pointer, so a minimised window freezes it on the projector. Hiding it would hurt presenters who point things out in a drawing or design app. Options: a per-item "show pointer" choice, or hide it only while the window is minimised or paused. Needs a PRD decision (CAP-2, CAP-4).

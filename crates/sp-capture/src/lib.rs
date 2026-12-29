@@ -13,6 +13,8 @@ mod thumbnail;
 #[cfg(windows)]
 mod windows_provider;
 #[cfg(windows)]
+mod windows_stream;
+#[cfg(windows)]
 mod windows_thumbnailer;
 
 pub use provider::CaptureProvider;
@@ -23,5 +25,7 @@ pub use source::{
 pub use thumbnail::{no_picture, Thumbnail, Thumbnailer};
 #[cfg(windows)]
 pub use windows_provider::WindowsCaptureProvider;
+#[cfg(windows)]
+pub use windows_stream::{start_stream, OnFrame, StreamHandle};
 #[cfg(windows)]
 pub use windows_thumbnailer::WindowsThumbnailer;
